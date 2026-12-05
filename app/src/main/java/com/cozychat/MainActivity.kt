@@ -20,11 +20,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
 
 private var appHolder: AppState? = null
 
@@ -86,6 +88,20 @@ fun CozyRoot(app: AppState) {
     }
 }
 
+/**
+ * Keeps a tab composed but only measures/places (= draws and touches) it while it is active.
+ * Switching tabs is then instant: nothing has to be rebuilt.
+ */
+@Composable
+private fun KeepAliveTab(active: Boolean, content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().layout { measurable, constraints ->
+            val p = measurable.measure(constraints)
+            layout(p.width, p.height) { if (active) p.place(0, 0) }
+        }
+    ) { content() }
+}
+
 @Composable
 private fun MainUI(app: AppState) {
     val pal = LocalPal.current
@@ -116,14 +132,31 @@ private fun MainUI(app: AppState) {
     val navOffset by animateDpAsState(if (navHidden) 170.dp else 0.dp, tween(300), label = "navoff")
     val overlayOpen = app.chatId != null || app.settingsOpen
 
+    // tabs that are already composed; the others are warmed up one by one right after start-up
+    val warmed = remember { mutableStateListOf(app.tab) }
+    LaunchedEffect(Unit) {
+        for (t in 0..3) {
+            if (t !in warmed) {
+                delay(400)
+                warmed.add(t)
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize().nestedScroll(scrollConn)) {
         Backdrop()
-        key(app.tab) {
-            when (app.tab) {
-                0 -> ChatsScreen()
-                1 -> CallsScreen()
-                2 -> DiscoverScreen()
-                else -> ProfileScreen()
+        for (t in 0..3) {
+            if (t == app.tab || t in warmed) {
+                key(t) {
+                    KeepAliveTab(active = app.tab == t) {
+                        when (t) {
+                            0 -> ChatsScreen()
+                            1 -> CallsScreen()
+                            2 -> DiscoverScreen()
+                            else -> ProfileScreen()
+                        }
+                    }
+                }
             }
         }
 
