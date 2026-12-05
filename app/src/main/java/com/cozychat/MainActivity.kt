@@ -1,0 +1,183 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package com.cozychat
+
+import android.app.Activity
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+
+private var appHolder: AppState? = null
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = appHolder ?: AppState(applicationContext).also { appHolder = it }
+        setContent { CozyRoot(app) }
+    }
+}
+
+@Composable
+fun CozyRoot(app: AppState) {
+    val sysDark = isSystemInDarkTheme()
+    val S = app.S
+    val mode = app.palMode(sysDark)
+    val accent = hex(S.s("ac"))
+    val hc = S.b("hc")
+    val pal = remember(mode, accent, hc) { makePal(mode, accent, hc) }
+    val sp = remember(mode, accent, hc) { makeSPal(mode, accent, hc) }
+    val density = LocalDensity.current
+    val fz = S.i("fz") / 100f
+    val view = LocalView.current
+
+    SideEffect {
+        val w = (view.context as? Activity)?.window
+        if (w != null) {
+            val c = WindowCompat.getInsetsController(w, view)
+            c.isAppearanceLightStatusBars = !pal.dark
+            c.isAppearanceLightNavigationBars = !pal.dark
+        }
+    }
+    LaunchedEffect(app.loggedIn) {
+        if (app.loggedIn) {
+            app.startSimulations()
+            Updater.get(app).autoCheck()
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalApp provides app,
+        LocalPal provides pal,
+        LocalSP provides sp,
+        LocalDensity provides Density(density.density, density.fontScale * fz)
+    ) {
+        Box(Modifier.fillMaxSize().background(pal.bg)) {
+            if (!app.loggedIn) {
+                Backdrop()
+                AuthFlow()
+            } else {
+                MainUI(app)
+            }
+            CallOverlay()
+            SheetHost()
+            PopupHost()
+            ConfettiHost()
+        }
+    }
+}
+
+@Composable
+private fun MainUI(app: AppState) {
+    val pal = LocalPal.current
+    val S = app.S
+
+    // one place decides what the system Back button does (sheets always win)
+    val hasBackWork = app.sheetEntry != null || app.call != null || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
+    BackHandler(enabled = hasBackWork) {
+        when {
+            app.sheetEntry != null -> app.closeSheet()
+            app.call != null -> app.endCall("declined")
+            app.settingsOpen -> app.settingsBack()
+            app.contactProfile -> app.contactProfile = false
+            app.chatId != null -> app.closeChat()
+            else -> app.tab = 0
+        }
+    }
+
+    val scrollConn = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -10f) app.navHidden = true else if (available.y > 10f) app.navHidden = false
+                return Offset.Zero
+            }
+        }
+    }
+    val navHidden = app.navHidden && S.b("nhide")
+    val navOffset by animateDpAsState(if (navHidden) 170.dp else 0.dp, tween(300), label = "navoff")
+    val overlayOpen = app.chatId != null || app.settingsOpen
+
+    Box(Modifier.fillMaxSize().nestedScroll(scrollConn)) {
+        Backdrop()
+        key(app.tab) {
+            when (app.tab) {
+                0 -> ChatsScreen()
+                1 -> CallsScreen()
+                2 -> DiscoverScreen()
+                else -> ProfileScreen()
+            }
+        }
+
+        if (!overlayOpen) {
+            val styleKey = S.s("nst")
+            val floating = navIsFloating(styleKey)
+            CozyNav(
+                active = when (app.tab) { 0 -> 0; 1 -> 1; 2 -> 3; else -> 4 },
+                styleKey = styleKey,
+                labels = S.b("nlab"),
+                onTap = { i ->
+                    app.hap(8)
+                    app.navHidden = false
+                    when (i) {
+                        0 -> app.tab = 0
+                        1 -> app.tab = 1
+                        3 -> app.tab = 2
+                        4 -> app.tab = 3
+                        else -> when (app.tab) {
+                            0 -> showNewMessageSheet(app, true)
+                            1 -> showNewCallSheet(app)
+                            2 -> showNewMessageSheet(app, false)
+                            else -> app.toast("New chat", "Start it from the Chats tab", "✏")
+                        }
+                    }
+                },
+                badges = mapOf(0 to app.unreadTotal, 1 to app.missedTotal),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = navOffset)
+                    .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp).navigationBarsPadding() else Modifier.fillMaxWidth())
+                    .widthIn(max = 560.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = app.chatId != null,
+            enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)),
+            exit = ExitTransition.None
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                ChatScreen()
+                AnimatedVisibility(
+                    visible = app.contactProfile,
+                    enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)),
+                    exit = ExitTransition.None
+                ) { ContactProfile() }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = app.settingsOpen,
+            enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(200)),
+            exit = ExitTransition.None
+        ) { SettingsScreen() }
+    }
+}

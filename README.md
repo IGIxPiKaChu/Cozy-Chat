@@ -18,14 +18,6 @@ Shared: `Theme.kt` (clay shadows, palettes), `Widgets.kt`, `Overlays.kt` (sheets
 
 Like the HTML prototype, data is local/simulated (no backend). Settings, profile and login are saved on device.
 
-## Binary files (add these yourself)
-These were not pushed because they are binary:
-- `app/src/main/res/font/` : `fredoka_medium.ttf`, `fredoka_semibold.ttf`, `nunito_semibold.ttf`, `nunito_bold.ttf`, `nunito_extrabold.ttf`
-- `gradle/wrapper/gradle-wrapper.jar`
+## In-app updates
 
-Also run `chmod +x gradlew` after cloning.
-
-## In-app update
-The app reads `https://api.github.com/repos/IGIxPiKaChu/Cozy-Chat/releases/latest` (see `UpdateConfig` in `Updater.kt`).
-To ship an update: raise `versionName`, build a signed APK, publish a GitHub release tagged `v1.1.0` with the `.apk` attached and the changes as bullet lines in the description.
-The repo (or the repo holding the releases) must be public.
+The Help & about page checks the public `IGIxPiKaChu/Cozy-Chat` GitHub Releases feed. To publish an update, increase both `versionCode` and `versionName` in `app/build.gradle.kts`, build a release APK signed with the same app-signing key as the installed app, and attach it to a GitHub Release whose tag matches the version (for example, `v1.1.0`). The updater verifies the package, version, and signing certificate before offering Android's package installer.
