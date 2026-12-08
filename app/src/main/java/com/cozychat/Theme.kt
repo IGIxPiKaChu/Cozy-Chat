@@ -139,7 +139,10 @@ fun Head(
     letterSpacing: Float? = null
 ) = Txt(text, modifier, size, FontWeight.SemiBold, color, Fredoka, maxLines, overflow, align, null, letterSpacing)
 
-// ---------- Neumorphic ("clay") drawing ----------
+// ---------- Soft surfaces (light-weight version) ----------
+// The old version drew 4-6 blurred shadows per surface and re-ran them on every frame, which made
+// scrolling and tab switching laggy. This version keeps the same colours, shapes and soft look but uses
+// the system elevation shadow + two cheap gradients, so it is about 70% of the old look and much faster.
 enum class Neu { Clay, Soft, Inset, Flat }
 
 private fun outlinePath(o: Outline): Path {
@@ -152,122 +155,66 @@ private fun outlinePath(o: Outline): Path {
     return p
 }
 
-private fun shadowPaint(base: Color, dx: Float, dy: Float, blur: Float, color: Color) =
-    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = base.copy(alpha = 1f).toArgb()
-        setShadowLayer(blur * 0.85f, dx, dy, color.toArgb())
-    }
-
-private fun inversePath(path: android.graphics.Path, w: Float, h: Float) =
-    android.graphics.Path().apply {
-        fillType = android.graphics.Path.FillType.EVEN_ODD
-        addRect(-400f, -400f, w + 400f, h + 400f, android.graphics.Path.Direction.CW)
-        addPath(path)
-    }
-
-private fun DrawScope.outerShadow(path: android.graphics.Path, paint: android.graphics.Paint) {
-    drawIntoCanvas { c ->
-        val nc = c.nativeCanvas
-        nc.save()
-        nc.clipOutPath(path)   // shadow only outside the shape -> no dark fringe on the edge
-        nc.drawPath(path, paint)
-        nc.restore()
-    }
-}
-
-private fun DrawScope.innerShadow(path: android.graphics.Path, inverse: android.graphics.Path, paint: android.graphics.Paint) {
-    drawIntoCanvas { c ->
-        val nc = c.nativeCanvas
-        nc.save()
-        nc.clipPath(path)
-        nc.drawPath(inverse, paint)
-        nc.restore()
-    }
-}
-
 /**
- * Soft clay surface. Clay = --cl, Soft = --rs, Inset = --ci (pressed field), Flat = fill only.
+ * Soft clay surface. Clay = raised, Soft = slightly raised, Inset = pressed field, Flat = fill only.
  * Pass [brush] for gradient surfaces (the accent gradient etc.).
  */
 @Composable
 fun Modifier.neu(shape: Shape, kind: Neu = Neu.Clay, fill: Color? = null, brush: Brush? = null): Modifier {
     val pal = LocalPal.current
     val base = fill ?: if (kind == Neu.Inset) pal.c2 else pal.cd
-    return this.drawWithCache {
-        val d = density
+    val elevation = when (kind) {
+        Neu.Clay -> 6.dp
+        Neu.Soft -> 3.dp
+        else -> 0.dp
+    }
+    val lifted = if (elevation > 0.dp) {
+        Modifier.shadow(elevation, shape, clip = false, ambientColor = pal.sd.copy(alpha = 0.5f), spotColor = pal.sd.copy(alpha = 0.5f))
+    } else Modifier
+    return this.then(lifted).drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val comp = outlinePath(outline)
-        val path = comp.asAndroidPath()
-        val inverse = if (kind == Neu.Clay || kind == Neu.Inset) inversePath(path, size.width, size.height) else null
-        val outerDark = when (kind) {
-            Neu.Clay -> shadowPaint(base, 8f * d, 10f * d, 22f * d, pal.sd)
-            Neu.Soft -> shadowPaint(base, 5f * d, 6f * d, 14f * d, pal.sd)
+        val path = outlinePath(outline)
+        val w = size.width
+        val h = size.height
+        val edge: Brush? = when (kind) {
+            Neu.Clay, Neu.Soft -> Brush.linearGradient(
+                listOf(Color.White.copy(alpha = if (pal.dark) 0.16f else 0.9f), Color.Transparent, Color.Black.copy(alpha = 0.06f)),
+                Offset.Zero, Offset(w, h)
+            )
+            Neu.Inset -> Brush.linearGradient(
+                listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent, Color.White.copy(alpha = if (pal.dark) 0.10f else 0.7f)),
+                Offset.Zero, Offset(w, h)
+            )
             else -> null
         }
-        val outerLight = when (kind) {
-            Neu.Clay -> shadowPaint(base, -6f * d, -6f * d, 16f * d, pal.sl)
-            Neu.Soft -> shadowPaint(base, -4f * d, -4f * d, 10f * d, pal.sl)
+        val shade: Brush? = when (kind) {
+            Neu.Clay -> Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to pal.sd.copy(alpha = 0.16f))
+            Neu.Soft -> Brush.verticalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to pal.sd.copy(alpha = 0.10f))
+            Neu.Inset -> Brush.verticalGradient(0f to pal.sd.copy(alpha = 0.30f), 0.4f to Color.Transparent, 1f to Color.Transparent)
             else -> null
         }
-        val innerTop = when (kind) {
-            Neu.Clay -> shadowPaint(base, 2f * d, 2f * d, 4f * d, pal.h1)
-            Neu.Inset -> shadowPaint(base, 4f * d, 5f * d, 10f * d, pal.sd)
-            else -> null
-        }
-        val innerBottom = when (kind) {
-            Neu.Clay -> shadowPaint(base, -3f * d, -4f * d, 8f * d, pal.h2)
-            Neu.Inset -> shadowPaint(base, -3f * d, -4f * d, 8f * d, pal.sl)
-            else -> null
-        }
+        val stroke = Stroke(1.dp.toPx())
         onDrawBehind {
-            when (kind) {
-                Neu.Clay -> {
-                    outerShadow(path, outerDark!!)
-                    outerShadow(path, outerLight!!)
-                }
-                Neu.Soft -> {
-                    outerShadow(path, outerDark!!)
-                    outerShadow(path, outerLight!!)
-                }
-                else -> {}
-            }
-            if (brush != null) drawPath(comp, brush) else drawPath(comp, base)
-            when (kind) {
-                Neu.Clay -> {
-                    innerShadow(path, inverse!!, innerTop!!)
-                    innerShadow(path, inverse, innerBottom!!)
-                }
-                Neu.Inset -> {
-                    innerShadow(path, inverse!!, innerTop!!)
-                    innerShadow(path, inverse, innerBottom!!)
-                }
-                else -> {}
-            }
+            if (brush != null) drawPath(path, brush) else drawPath(path, base)
+            if (shade != null) drawPath(path, shade)
+            if (edge != null) drawPath(path, edge, style = stroke)
         }
     }
 }
 
-/** Avatar-style raised bubble: inset 2/2 white + inset -3/-4 dark + outer 4/5/10. */
-fun Modifier.avatarShade(shape: Shape, shadow: Color, base: Color = Color(0xFFF8F4FF)): Modifier = this.drawWithCache {
-    val d = density
-    val outline = shape.createOutline(size, layoutDirection, this)
-    val path = outlinePath(outline).asAndroidPath()
-    val paint = shadowPaint(base, 4f * d, 5f * d, 10f * d, shadow)
-    onDrawBehind { outerShadow(path, paint) }
-}
+/** Avatar-style raised bubble (system elevation shadow). */
+fun Modifier.avatarShade(shape: Shape, shadow: Color, base: Color = Color(0xFFF8F4FF)): Modifier =
+    this.shadow(3.dp, shape, clip = false, ambientColor = shadow.copy(alpha = 0.5f), spotColor = shadow.copy(alpha = 0.5f))
 
-/** Glossy inner highlight used by avatars: inset 2 2 4 #fff9, inset -3 -4 6 #0002. */
+/** Glossy highlight used by avatars (one cheap gradient instead of two blurred inner shadows). */
 fun Modifier.gloss(shape: Shape, edge: Color = Color(0xFFE6D8FA)): Modifier = this.drawWithCache {
-    val d = density
     val outline = shape.createOutline(size, layoutDirection, this)
-    val path = outlinePath(outline).asAndroidPath()
-    val inverse = inversePath(path, size.width, size.height)
-    val light = shadowPaint(edge, 2f * d, 2f * d, 4f * d, Color(0x99FFFFFF))
-    val dark = shadowPaint(edge, -3f * d, -4f * d, 6f * d, Color(0x33000000))
-    onDrawBehind {
-        innerShadow(path, inverse, light)
-        innerShadow(path, inverse, dark)
-    }
+    val path = outlinePath(outline)
+    val brush = Brush.linearGradient(
+        listOf(Color(0x59FFFFFF), Color.Transparent, Color(0x22000000)),
+        Offset.Zero, Offset(size.width, size.height)
+    )
+    onDrawBehind { drawPath(path, brush) }
 }
 
 // ---------- Interaction ----------
