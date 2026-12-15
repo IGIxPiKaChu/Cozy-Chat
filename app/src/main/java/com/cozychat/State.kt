@@ -368,12 +368,15 @@ class AppState(val ctx: Context) {
             val answer = actionIntent("answer", 4203)
             val decline = actionIntent("decline", 4204)
             val hangUp = actionIntent("end", 4205)
+            val speaker = actionIntent("speaker", 4207)
+            val mute = actionIntent("mute", 4208)
             val person = androidx.core.app.Person.Builder().setName(c.name).setImportant(true).build()
             val incoming = c.incoming && !c.ok
             val builder = NotificationCompat.Builder(ctx, callChannelId)
                 .setSmallIcon(android.R.drawable.sym_action_call)
-                .setContentTitle(if (incoming) "Incoming call" else "Call with ${c.name}")
-                .setContentText(if (incoming) "${c.name} is calling you" else "Tap to return to your call")
+                .setContentTitle(if (incoming) "Incoming call" else c.name)
+                .setContentText(if (incoming) "${c.name} is calling you" else "CozyChat · Ongoing call")
+                .setSubText(if (incoming) null else if (c.held) "On hold" else "CozyChat")
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -389,6 +392,16 @@ class AppState(val ctx: Context) {
                 builder.addAction(android.R.drawable.ic_menu_view, "Screen call", actionIntent("screen", 4206))
             } else {
                 builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hangUp))
+                builder.addAction(
+                    if (c.sp) android.R.drawable.ic_lock_silent_mode_off else android.R.drawable.ic_lock_silent_mode,
+                    if (c.sp) "Speaker on" else "Speaker",
+                    speaker
+                )
+                builder.addAction(
+                    if (c.mu) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off,
+                    if (c.mu) "Unmute" else "Mute",
+                    mute
+                )
                 builder.addAction(android.R.drawable.ic_menu_view, "Return to call", open)
             }
             NotificationManagerCompat.from(ctx).notify(callNotificationId, builder.build())
@@ -406,8 +419,8 @@ class AppState(val ctx: Context) {
             "answer" -> { connectCall(); callMinimized = false }
             "decline", "end" -> { endCall(if (action == "end") "ended" else "declined"); clearCallNotification() }
             "open", "screen" -> { callMinimized = false }
-            "speaker" -> active?.let { it.sp = !it.sp }
-            "mute" -> active?.let { it.mu = !it.mu }
+            "speaker" -> active?.let { it.sp = !it.sp; showCallNotification(it) }
+            "mute" -> active?.let { it.mu = !it.mu; showCallNotification(it) }
             "hold" -> active?.let { it.held = !it.held }
         }
     }
