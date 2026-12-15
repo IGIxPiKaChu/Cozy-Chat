@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.runtime.*
@@ -17,6 +18,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
+import android.os.Build
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -290,34 +296,84 @@ fun CallOverlay() {
     val app = LocalApp.current
     val pal = LocalPal.current
     val call = app.call ?: return
+    val view = LocalView.current
+    val hasCutout = Build.VERSION.SDK_INT >= 28 &&
+        view.rootWindowInsets?.displayCutout?.boundingRects?.isNotEmpty() == true
+    var islandMode by remember(call.contactId) { mutableStateOf(hasCutout) }
+    var expanded by remember(call.contactId) { mutableStateOf(false) }
+    var dragX by remember(call.contactId) { mutableFloatStateOf(0f) }
+    var dragY by remember(call.contactId) { mutableFloatStateOf(0f) }
 
     if (app.callMinimized) {
-        Box(Modifier.fillMaxSize().padding(end = 14.dp, bottom = 18.dp).navigationBarsPadding(), contentAlignment = Alignment.BottomEnd) {
+        Box(Modifier.fillMaxSize(), contentAlignment = if (islandMode) Alignment.TopCenter else Alignment.BottomEnd) {
             Row(
-                Modifier.widthIn(min = 218.dp, max = 286.dp)
-                    .neu(RR(30), fill = pal.c2)
-                    .border(1.dp, pal.ac.copy(alpha = 0.22f), RR(30))
-                    .tap({ app.callMinimized = false }, down = 0.97f)
-                    .padding(start = 9.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                Modifier
+                    .padding(
+                        start = 12.dp, end = 12.dp,
+                        top = if (islandMode) 8.dp else 0.dp,
+                        bottom = if (islandMode) 0.dp else 22.dp
+                    )
+                    .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                    .widthIn(min = if (expanded) 300.dp else 124.dp, max = if (expanded) 340.dp else 180.dp)
+                    .background(Color(0xFF111116), RR(if (expanded) 30 else 40))
+                    .border(1.dp, Color.White.copy(alpha = 0.13f), RR(if (expanded) 30 else 40))
+                    .pointerInput(call.contactId) {
+                        detectDragGestures(
+                            onDrag = { change, amount ->
+                                change.consume()
+                                dragX += amount.x
+                                dragY += amount.y
+                            },
+                            onDragEnd = {
+                                if (dragY < -120f) {
+                                    islandMode = true
+                                    dragX = 0f; dragY = 0f
+                                } else if (dragY > 140f) {
+                                    islandMode = false
+                                    expanded = false
+                                    dragX = 0f; dragY = 0f
+                                }
+                            }
+                        )
+                    }
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = if (expanded) 15.dp else 10.dp, vertical = if (expanded) 13.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Box(Modifier.size(43.dp), contentAlignment = Alignment.Center) {
-                    Avatar(call.emoji, call.grad, size = 41.dp)
-                    Box(Modifier.align(Alignment.BottomEnd).size(10.dp).background(Green, CircleShape).border(2.dp, pal.c2, CircleShape))
+                Box(Modifier.size(if (expanded) 42.dp else 32.dp), contentAlignment = Alignment.Center) {
+                    Avatar(call.emoji, call.grad, size = if (expanded) 40.dp else 30.dp)
+                    Box(Modifier.align(Alignment.BottomEnd).size(8.dp).background(Green, CircleShape).border(1.dp, Color(0xFF111116), CircleShape))
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Txt(call.name, size = 13.5f, weight = FontWeight.ExtraBold, color = pal.tx, maxLines = 1)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(6.dp).background(Green, CircleShape))
-                        Txt(if (call.ok) fmtDur(call.secs) else "Connecting…", size = 11.5f, weight = FontWeight.Bold, color = pal.mu, maxLines = 1)
+                if (!expanded) {
+                    Txt(if (call.ok) fmtDur(call.secs) else "…", size = 13f, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                } else {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Txt(call.name, size = 14f, weight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                        Txt(if (call.held) "On hold" else if (call.ok) "Ongoing · ${fmtDur(call.secs)}" else "Connecting…", size = 11.5f, color = Color(0xFFB8B8C2), maxLines = 1)
+                    }
+                    Box(Modifier.size(32.dp).background(Color(0xFF292930), CircleShape).tap({ app.callMinimized = false }, down = 0.9f), contentAlignment = Alignment.Center) {
+                        ZIcon("maximize-2", size = 15.dp, tint = Color.White)
+                    }
+                    Box(Modifier.size(32.dp).background(Red, CircleShape).tap({ app.endCall("ended") }, down = 0.9f), contentAlignment = Alignment.Center) {
+                        ZIcon("phone", Modifier.rotate(135f), size = 15.dp, tint = Color.White)
                     }
                 }
-                Box(
-                    Modifier.size(39.dp).neu(CircleShape, fill = Red)
-                        .tap({ app.endCall("ended") }, down = 0.9f),
-                    contentAlignment = Alignment.Center
-                ) { ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White) }
+            }
+            if (expanded) {
+                Row(
+                    Modifier.align(if (islandMode) Alignment.TopCenter else Alignment.BottomEnd)
+                        .padding(top = if (islandMode) 88.dp else 0.dp, bottom = if (islandMode) 0.dp else 92.dp, end = if (islandMode) 0.dp else 14.dp)
+                        .background(Color(0xFF17171D), RR(24))
+                        .border(1.dp, Color.White.copy(alpha = 0.1f), RR(24))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IslandAction(if (call.sp) "volume" else "volume-2", if (call.sp) "Speaker on" else "Speaker", { call.sp = !call.sp }, call.sp)
+                    IslandAction(if (call.mu) "mic-off" else "mic", if (call.mu) "Unmute" else "Mute", { call.mu = !call.mu }, call.mu)
+                    IslandAction(if (call.held) "play" else "pause", if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
+                }
             }
         }
     } else {
@@ -333,6 +389,21 @@ fun CallOverlay() {
         ) {
             CallScreen(call)
         }
+    }
+}
+
+@Composable
+private fun IslandAction(icon: String, label: String, onClick: () -> Unit, active: Boolean = false) {
+    Column(
+        Modifier.widthIn(min = 58.dp).tap(onClick, down = 0.9f).padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            Modifier.size(38.dp).background(if (active) Color(0xFF3C536D) else Color(0xFF303038), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { ZIcon(icon, size = 17.dp, tint = Color.White) }
+        Txt(label, size = 10f, color = Color.White, maxLines = 1)
     }
 }
 
