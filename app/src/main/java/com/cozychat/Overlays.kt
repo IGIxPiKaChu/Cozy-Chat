@@ -302,6 +302,7 @@ fun CallOverlay() {
     var expanded by remember(call.contactId) { mutableStateOf(false) }
     var dragX by remember(call.contactId) { mutableFloatStateOf(0f) }
     var dragY by remember(call.contactId) { mutableFloatStateOf(0f) }
+    LaunchedEffect(hasCutout) { if (hasCutout) islandMode = true }
 
     if (app.callMinimized) {
         Box(Modifier.fillMaxSize(), contentAlignment = if (islandMode) Alignment.TopCenter else Alignment.BottomEnd) {
