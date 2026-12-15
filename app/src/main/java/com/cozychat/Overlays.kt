@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -286,12 +287,44 @@ fun ConfettiHost() {
 @Composable
 fun CallOverlay() {
     val app = LocalApp.current
-    val call = app.call
-    var shown by remember { mutableStateOf<ActiveCall?>(null) }
-    if (call != null) shown = call
-    AnimatedVisibility(visible = call != null, enter = fadeIn(tween(300)), exit = fadeOut(tween(250))) {
-        val c = shown
-        if (c != null) CallScreen(c)
+    val pal = LocalPal.current
+    val call = app.call ?: return
+
+    if (app.callMinimized) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp).navigationBarsPadding()
+                .padding(bottom = 12.dp).neu(RR(24), fill = pal.c2)
+                .tap({ app.callMinimized = false }, down = 0.97f)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+                Avatar(call.emoji, call.grad, size = 40.dp)
+                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).background(Green, CircleShape).border(2.dp, pal.c2, CircleShape))
+            }
+            Column(Modifier.weight(1f)) {
+                Txt(call.name, size = 14f, weight = FontWeight.ExtraBold, color = pal.tx, maxLines = 1)
+                Txt(if (call.ok) "On call · ${fmtDur(call.secs)}" else call.status, size = 11.5f, color = pal.mu, maxLines = 1)
+            }
+            Box(Modifier.size(38.dp).neu(CircleShape, fill = Red).tap({ app.endCall("declined") }), contentAlignment = Alignment.Center) {
+                ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White)
+            }
+            ZIcon("chevron-up", size = 18.dp, tint = pal.tx)
+        }
+    } else {
+        Box(
+            Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+        ) {
+            CallScreen(call)
+        }
     }
 }
 
@@ -327,15 +360,22 @@ private fun CallScreen(c: ActiveCall) {
                 .padding(horizontal = 22.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                Row(
-                    Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    ZIcon("lock", size = 13.dp, tint = textColor)
-                    Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = textColor)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Row(
+                        Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        ZIcon("lock", size = 13.dp, tint = textColor)
+                        Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = textColor)
+                    }
                 }
+                Box(
+                    Modifier.size(38.dp).neu(CircleShape, fill = surface)
+                        .tap({ app.callMinimized = true }, down = 0.94f),
+                    contentAlignment = Alignment.Center
+                ) { ZIcon("minus", size = 19.dp, tint = textColor) }
             }
             Spacer(Modifier.height(22.dp))
             if (c.video && c.ok) {
