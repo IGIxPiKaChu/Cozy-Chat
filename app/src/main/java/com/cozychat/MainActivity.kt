@@ -3,6 +3,9 @@
 package com.cozychat
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -31,10 +34,24 @@ import kotlinx.coroutines.delay
 private var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 9101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            appHolder?.call?.let { appHolder?.showCallNotification(it) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = appHolder ?: AppState(applicationContext).also { appHolder = it }
+        app.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
         setContent { CozyRoot(app) }
     }
 }
@@ -64,6 +81,14 @@ fun CozyRoot(app: AppState) {
         if (app.loggedIn) {
             app.startSimulations()
             Updater.get(app).autoCheck()
+        }
+    }
+    LaunchedEffect(app.call?.incoming, app.call?.contactId) {
+        val active = app.call
+        val activity = view.context as? Activity
+        if (active?.incoming == true && Build.VERSION.SDK_INT >= 33 && activity != null &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9101)
         }
     }
 
@@ -108,11 +133,11 @@ private fun MainUI(app: AppState) {
     val S = app.S
 
     // one place decides what the system Back button does (sheets always win)
-    val hasBackWork = app.sheetEntry != null || app.call != null || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
+    val hasBackWork = app.sheetEntry != null || (app.call != null && !app.callMinimized) || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
     BackHandler(enabled = hasBackWork) {
         when {
             app.sheetEntry != null -> app.closeSheet()
-            app.call != null -> app.endCall("declined")
+            app.call != null && !app.callMinimized -> app.endCall("declined")
             app.settingsOpen -> app.settingsBack()
             app.contactProfile -> app.contactProfile = false
             app.chatId != null -> app.closeChat()
