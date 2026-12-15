@@ -291,6 +291,7 @@ fun CallOverlay() {
     val call = app.call ?: return
 
     if (app.callMinimized) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp).navigationBarsPadding()
                 .padding(bottom = 12.dp).neu(RR(24), fill = pal.c2)
@@ -312,7 +313,8 @@ fun CallOverlay() {
             }
             ZIcon("chevron-up", size = 18.dp, tint = pal.tx)
         }
-    } else {
+
+        }    } else {
         Box(
             Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
                 awaitPointerEventScope {
