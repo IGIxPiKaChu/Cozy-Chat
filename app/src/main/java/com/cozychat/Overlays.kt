@@ -383,10 +383,26 @@ private fun CallScreen(c: ActiveCall) {
             Head(c.name, size = 28f, color = textColor, align = TextAlign.Center)
             if (c.ok) Txt(c.status, Modifier.padding(top = 4.dp), size = 13f, weight = FontWeight.SemiBold, color = textColor.copy(alpha = 0.72f))
             if (c.ok && !c.video) {
-                Row(Modifier.padding(top = 18.dp).height(30.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    for (j in 0 until 11) {
-                        val h by t.animateFloat(0.28f, 1f, infiniteRepeatable(tween(760, easing = FastOutSlowInEasing, delayMillis = j * 65), RepeatMode.Reverse), label = "wave$j")
-                        Box(Modifier.width(4.dp).fillMaxHeight().graphicsLayer { scaleY = h }.background(textColor.copy(alpha = 0.72f), RR(3)))
+                val bars = listOf(42, 52, 56, 25, 17, 34, 24, 38, 25, 48, 58)
+                Row(
+                    Modifier.padding(top = 18.dp).height(58.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    bars.forEachIndexed { j, barHeight ->
+                        val motion by t.animateFloat(
+                            0.68f, 1f,
+                            infiniteRepeatable(
+                                tween(520 + (j % 3) * 110, easing = FastOutSlowInEasing, delayMillis = j * 55),
+                                RepeatMode.Reverse
+                            ),
+                            label = "voiceBar$j"
+                        )
+                        Box(
+                            Modifier.width(5.dp).height(barHeight.dp)
+                                .graphicsLayer { scaleY = motion }
+                                .background(textColor.copy(alpha = 0.86f), RR(4))
+                        )
                     }
                 }
             }
