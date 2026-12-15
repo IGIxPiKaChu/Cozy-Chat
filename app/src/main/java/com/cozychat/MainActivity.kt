@@ -50,9 +50,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (appHolder?.call?.ok == true) minimizeCallToPip()
+    override fun onStart() {
+        super.onStart()
+        // Clear stale call notification while the app is visible.
+        appHolder?.clearCallNotification()
+    }
+
+    override fun onStop() {
+        // Show the return-to-call notification only after the app leaves the foreground.
+        appHolder?.call?.let { appHolder?.showCallNotification(it) }
+        super.onStop()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
