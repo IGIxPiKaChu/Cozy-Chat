@@ -54,12 +54,32 @@ class CallOverlayService : LifecycleService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { removeWindow(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_STOP) {
+            sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
+            removeWindow()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         name = intent?.getStringExtra(EXTRA_NAME) ?: name
         avatar = intent?.getStringExtra(EXTRA_AVATAR) ?: avatar
         seconds = intent?.getIntExtra(EXTRA_SECONDS, seconds) ?: seconds
         connected = intent?.getBooleanExtra(EXTRA_CONNECTED, connected) ?: connected
         held = intent?.getBooleanExtra(EXTRA_HELD, held) ?: held
+        val islandIntent = Intent(CallIslandAccessibilityService.ACTION_SHOW)
+            .setPackage(packageName)
+            .putExtra(EXTRA_NAME, name)
+            .putExtra(EXTRA_AVATAR, avatar)
+            .putExtra(EXTRA_SECONDS, seconds)
+            .putExtra(EXTRA_CONNECTED, connected)
+            .putExtra(EXTRA_HELD, held)
+            .putExtra(CallIslandAccessibilityService.EXTRA_INCOMING, intent?.getBooleanExtra(CallIslandAccessibilityService.EXTRA_INCOMING, false) ?: false)
+        if (CallIslandAccessibilityService.isEnabled(this)) {
+            removeWindow()
+            sendBroadcast(islandIntent)
+            return START_NOT_STICKY
+        }
+        sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY }
         if (root == null) {
             val view = ComposeView(this)
@@ -140,7 +160,11 @@ class CallOverlayService : LifecycleService() {
         }
     }
     private fun removeWindow() { root?.let { try { wm.removeView(it) } catch (_: Exception) {} }; root = null }
-    override fun onDestroy() { removeWindow(); super.onDestroy() }
+    override fun onDestroy() {
+        sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
+        removeWindow()
+        super.onDestroy()
+    }
 
     private fun timeText(s: Int) = "%d:%02d".format(s / 60, s % 60)
     companion object {
