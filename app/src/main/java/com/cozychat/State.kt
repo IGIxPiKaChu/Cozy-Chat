@@ -379,6 +379,9 @@ class AppState(val ctx: Context) {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
+                .setWhen(System.currentTimeMillis() - c.secs * 1000L)
+                .setUsesChronometer(c.ok && !c.held)
+                .setRequestPromotedOngoing(!incoming && c.ok)
                 .setContentIntent(open)
                 .setFullScreenIntent(open, incoming)
             if (incoming) {
