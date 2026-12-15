@@ -43,7 +43,10 @@ class MainActivity : ComponentActivity() {
     private val overlayActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
-            if (appHolder?.call == null) stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
+            if (appHolder?.call == null) {
+                sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
+                stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
+            }
         }
     }
 
