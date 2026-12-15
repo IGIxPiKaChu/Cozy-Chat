@@ -7,8 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
-import android.view.View
-import android.view.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.setContent
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.ViewTreeLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +62,9 @@ class CallOverlayService : LifecycleService() {
         held = intent?.getBooleanExtra(EXTRA_HELD, held) ?: held
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY }
         if (root == null) {
-            val view = ComposeView(this).apply { ViewTreeLifecycleOwner.set(this, this@CallOverlayService); setContent { Pill() } }
+            val view = ComposeView(this)
+            ViewTreeLifecycleOwner.set(view, this)
+            view.setContent { Pill() }
             val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
