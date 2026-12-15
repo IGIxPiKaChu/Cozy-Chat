@@ -294,70 +294,69 @@ fun CallOverlay() {
     val call = app.call ?: return
     val view = LocalView.current
     val screenWidth = view.resources.displayMetrics.widthPixels
-    val hasIslandCutout = Build.VERSION.SDK_INT >= 28 &&
-        view.rootWindowInsets?.displayCutout?.boundingRects?.any { cutout ->
-            cutout.centerX() in (screenWidth * 0.35f).toInt()..(screenWidth * 0.65f).toInt()
+    // A centered physical display cutout is only a placement hint, never a device capability check.
+    val hasCenteredCutout = Build.VERSION.SDK_INT >= 28 &&
+        view.rootWindowInsets?.displayCutout?.boundingRects?.any { rect ->
+            rect.width() > 0 && rect.centerX() in
+                (screenWidth * 0.35f).toInt()..(screenWidth * 0.65f).toInt()
         } == true
-    var islandMode by remember(call.contactId) { mutableStateOf(hasIslandCutout) }
     var expanded by remember(call.contactId) { mutableStateOf(false) }
-    LaunchedEffect(hasIslandCutout) { islandMode = hasIslandCutout }
 
     if (app.callMinimized) {
-        Box(Modifier.fillMaxSize(), contentAlignment = if (islandMode) Alignment.TopCenter else Alignment.BottomEnd) {
-            Row(
-                Modifier
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .align(if (hasCenteredCutout) Alignment.TopCenter else Alignment.BottomEnd)
+                    .then(if (hasCenteredCutout) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
                     .padding(
                         start = 12.dp, end = 12.dp,
-                        top = if (islandMode) 4.dp else 0.dp,
-                        bottom = if (islandMode) 0.dp else 22.dp
-                    )
-                    .then(if (islandMode) Modifier.statusBarsPadding() else Modifier)
-                    .widthIn(min = if (expanded) 300.dp else 124.dp, max = if (expanded) 340.dp else 180.dp)
-                    .background(Color(0xFF111116), RR(if (expanded) 30 else 40))
-                    .border(1.dp, Color.White.copy(alpha = 0.13f), RR(if (expanded) 30 else 40))
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = if (expanded) 15.dp else 10.dp, vertical = if (expanded) 13.dp else 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        top = if (hasCenteredCutout) 4.dp else 0.dp,
+                        bottom = if (hasCenteredCutout) 0.dp else 18.dp
+                    ),
+                horizontalAlignment = if (hasCenteredCutout) Alignment.CenterHorizontally else Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(Modifier.size(if (expanded) 42.dp else 32.dp), contentAlignment = Alignment.Center) {
-                    Avatar(call.emoji, call.grad, size = if (expanded) 40.dp else 30.dp)
-                    Box(Modifier.align(Alignment.BottomEnd).size(8.dp).background(Green, CircleShape).border(1.dp, Color(0xFF111116), CircleShape))
+                if (expanded && !hasCenteredCutout) {
+                    IslandControls(call, app, above = true)
                 }
-                if (!expanded) {
-                    Txt(if (call.ok) fmtDur(call.secs) else "…", size = 13f, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                } else {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Txt(call.name, size = 14f, weight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                        Txt(if (call.held) "On hold" else if (call.ok) "Ongoing · ${fmtDur(call.secs)}" else "Connecting…", size = 11.5f, color = Color(0xFFB8B8C2), maxLines = 1)
-                    }
-                    Box(Modifier.size(32.dp).background(Color(0xFF292930), CircleShape).tap({ app.callMinimized = false }, down = 0.9f), contentAlignment = Alignment.Center) {
-                        ZIcon("arrow-out", size = 15.dp, tint = Color.White)
-                    }
-                    Box(Modifier.size(32.dp).background(Red, CircleShape).tap({ app.endCall("ended") }, down = 0.9f), contentAlignment = Alignment.Center) {
-                        ZIcon("phone", Modifier.rotate(135f), size = 15.dp, tint = Color.White)
-                    }
-                }
-            }
-            if (expanded) {
                 Row(
-                    Modifier.align(if (islandMode) Alignment.TopCenter else Alignment.BottomEnd)
-                        .padding(top = if (islandMode) 88.dp else 0.dp, bottom = if (islandMode) 92.dp else 92.dp, end = if (islandMode) 0.dp else 14.dp)
-                        .background(Color(0xFF17171D), RR(24))
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RR(24))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier
+                        .widthIn(min = if (expanded) 286.dp else 116.dp, max = if (expanded) 340.dp else 176.dp)
+                        .background(Color(0xFF111116), RR(if (expanded) 28 else 40))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RR(if (expanded) 28 else 40))
+                        .clickable { expanded = !expanded }
+                        .padding(horizontal = if (expanded) 14.dp else 10.dp, vertical = if (expanded) 11.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    if (call.incoming && !call.ok) {
-                        IslandAction("phone", "Answer", { app.connectCall() }, true)
-                        IslandAction("x", "Decline", { app.endCall("declined") })
-                    } else {
-                        IslandAction("volume", if (call.sp) "Speaker on" else "Speaker", { call.sp = !call.sp }, call.sp)
-                        IslandAction("mic", if (call.mu) "Unmute" else "Mute", { call.mu = !call.mu }, call.mu)
-                        IslandAction(if (call.held) "play" else "pause", if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
-                        IslandAction("arrow-out", "Full screen", { app.callMinimized = false })
+                    Box(Modifier.size(if (expanded) 40.dp else 32.dp), contentAlignment = Alignment.Center) {
+                        Avatar(call.emoji, call.grad, size = if (expanded) 38.dp else 30.dp)
+                        Box(Modifier.align(Alignment.BottomEnd).size(8.dp)
+                            .background(Green, CircleShape)
+                            .border(1.dp, Color(0xFF111116), CircleShape))
                     }
+                    if (!expanded) {
+                        Txt(if (call.ok) fmtDur(call.secs) else "…", size = 13f,
+                            weight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    } else {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Txt(call.name, size = 14f, weight = FontWeight.ExtraBold,
+                                color = Color.White, maxLines = 1)
+                            Txt(if (call.held) "On hold" else if (call.ok) fmtDur(call.secs) else "Connecting…",
+                                size = 11.5f, color = Color(0xFFB8B8C2), maxLines = 1)
+                        }
+                        Box(Modifier.size(34.dp).background(Color(0xFF292930), CircleShape)
+                            .tap({ app.callMinimized = false }, down = 0.9f), contentAlignment = Alignment.Center) {
+                            ZIcon("arrow-out", size = 15.dp, tint = Color.White)
+                        }
+                        Box(Modifier.size(34.dp).background(Red, CircleShape)
+                            .tap({ app.endCall("ended") }, down = 0.9f), contentAlignment = Alignment.Center) {
+                            ZIcon("phone", Modifier.rotate(135f), size = 15.dp, tint = Color.White)
+                        }
+                    }
+                }
+                if (expanded && hasCenteredCutout) {
+                    IslandControls(call, app, above = false)
                 }
             }
         }
@@ -377,6 +376,31 @@ fun CallOverlay() {
     }
 }
 
+@Composable
+private fun IslandControls(call: ActiveCall, app: AppState, above: Boolean) {
+    Row(
+        Modifier
+            .widthIn(max = 340.dp)
+            .background(Color(0xFF17171D), RR(24))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RR(24))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (call.incoming && !call.ok) {
+            IslandAction("phone", "Answer", { app.connectCall() }, true)
+            IslandAction("x", "Decline", { app.endCall("declined") })
+        } else {
+            IslandAction("volume", if (call.sp) "Speaker on" else "Speaker",
+                { call.sp = !call.sp }, call.sp)
+            IslandAction("mic", if (call.mu) "Unmute" else "Mute",
+                { call.mu = !call.mu }, call.mu)
+            IslandAction(if (call.held) "play" else "pause",
+                if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
+            IslandAction("arrow-out", "Full screen", { app.callMinimized = false })
+        }
+    }
+}
 @Composable
 private fun IslandAction(icon: String, label: String, onClick: () -> Unit, active: Boolean = false) {
     Column(
