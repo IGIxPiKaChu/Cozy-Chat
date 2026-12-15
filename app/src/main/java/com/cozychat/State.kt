@@ -412,19 +412,19 @@ class AppState(val ctx: Context) {
         val c = contact(contactId)
         call = ActiveCall(c.id, c.name, c.emoji, c.id, video, incoming)
         callMinimized = false
-        if (incoming) { hapPattern(longArrayOf(0, 300, 200, 300, 200, 300)); showCallNotification(call!!) }
+        if (incoming) hapPattern(longArrayOf(0, 300, 200, 300, 200, 300))
     }
 
     fun startCallWith(name: String, emoji: String, grad: Int, video: Boolean) {
         if (call != null) return
         call = ActiveCall(grad, name, emoji, grad, video, false)
         callMinimized = false
-        call?.let { showCallNotification(it) }
+        // Notification is posted by MainActivity only after it moves to the background.
     }
 
     fun connectCall() {
         val c = call ?: return
-        c.ok = true; c.secs = 0; c.status = "0:00"; hap(60); showCallNotification(c)
+        c.ok = true; c.secs = 0; c.status = "0:00"; hap(60)
     }
 
     fun endCall(why: String) {
