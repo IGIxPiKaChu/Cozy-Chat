@@ -4,7 +4,6 @@ import android.app.*
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
@@ -21,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.setContent
+import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.ViewTreeLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +29,7 @@ import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.delay
 
 /** Permission-gated call overlay. Does not inspect other apps or request Accessibility access. */
-class CallOverlayService : Service() {
+class CallOverlayService : LifecycleService() {
     private lateinit var wm: WindowManager
     private var root: ComposeView? = null
     private var name = "Call"
@@ -62,7 +63,7 @@ class CallOverlayService : Service() {
         held = intent?.getBooleanExtra(EXTRA_HELD, held) ?: held
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY }
         if (root == null) {
-            val view = ComposeView(this).apply { setContent { Pill() } }
+            val view = ComposeView(this).apply { ViewTreeLifecycleOwner.set(this, this@CallOverlayService); setContent { Pill() } }
             val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -123,7 +124,6 @@ class CallOverlayService : Service() {
     }
     private fun removeWindow() { root?.let { try { wm.removeView(it) } catch (_: Exception) {} }; root = null }
     override fun onDestroy() { removeWindow(); super.onDestroy() }
-    override fun onBind(intent: Intent?): IBinder? = null
 
     private fun timeText(s: Int) = "%d:%02d".format(s / 60, s % 60)
     companion object {
