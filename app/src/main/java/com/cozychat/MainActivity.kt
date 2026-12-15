@@ -50,12 +50,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         appHolder?.clearCallNotification()
+        sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
         stopService(Intent(this, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
     }
 
     private fun startBackgroundCallOverlay() {
         val active = appHolder?.call ?: return
-        if (!Settings.canDrawOverlays(this)) {
+        if (!CallIslandAccessibilityService.isEnabled(this) && !Settings.canDrawOverlays(this)) {
             appHolder?.showCallNotification(active)
             return
         }
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
             putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
             putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
             putExtra(CallOverlayService.EXTRA_HELD, active.held)
+            putExtra(CallIslandAccessibilityService.EXTRA_INCOMING, active.incoming)
         }
         try { ContextCompat.startForegroundService(this, overlayIntent) }
         catch (_: Exception) { appHolder?.showCallNotification(active) }
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         val active = appHolder?.call
-        if (active != null && !Settings.canDrawOverlays(this)) appHolder?.showCallNotification(active)
+        if (active != null) appHolder?.showCallNotification(active)
         super.onStop()
     }
 
