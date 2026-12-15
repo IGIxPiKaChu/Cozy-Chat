@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
         appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 9101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             appHolder?.call?.let { appHolder?.showCallNotification(it) }
