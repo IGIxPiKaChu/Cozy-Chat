@@ -5,7 +5,6 @@ package com.cozychat
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.content.Intent
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -60,11 +59,6 @@ class MainActivity : ComponentActivity() {
             appHolder?.showCallNotification(active)
         }
         super.onStop()
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        appHolder?.callMinimized = isInPictureInPictureMode
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
