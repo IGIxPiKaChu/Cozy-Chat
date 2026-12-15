@@ -40,60 +40,14 @@ import kotlinx.coroutines.delay
 internal var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
-    private val overlayActionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (!CallIslandAccessibilityService.isEnabled(context)) {
-                appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
-                if (appHolder?.call == null) {
-                    sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
-                    stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
-                }
-            }
-        }
-    }
-
     override fun onStart() {
         super.onStart()
-        appHolder?.clearCallNotification()
-        sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
-        stopService(Intent(this, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
-    }
-
-    private fun startBackgroundCallOverlay() {
-        val active = appHolder?.call ?: return
-        if (CallIslandAccessibilityService.isEnabled(this)) {
-            sendBroadcast(
-                Intent(CallIslandAccessibilityService.ACTION_SHOW)
-                    .setPackage(packageName)
-                    .putExtra(CallOverlayService.EXTRA_NAME, active.name)
-                    .putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
-                    .putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
-                    .putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
-                    .putExtra(CallOverlayService.EXTRA_HELD, active.held)
-                    .putExtra(CallIslandAccessibilityService.EXTRA_INCOMING, active.incoming)
-            )
-            return
-        }
-        if (!Settings.canDrawOverlays(this)) {
-            appHolder?.showCallNotification(active)
-            return
-        }
-        val overlayIntent = Intent(this, CallOverlayService::class.java).apply {
-            putExtra(CallOverlayService.EXTRA_NAME, active.name)
-            putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
-            putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
-            putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
-            putExtra(CallOverlayService.EXTRA_HELD, active.held)
-            putExtra(CallIslandAccessibilityService.EXTRA_INCOMING, active.incoming)
-        }
-        try { ContextCompat.startForegroundService(this, overlayIntent) }
-        catch (_: Exception) { appHolder?.showCallNotification(active) }
+        // Keep the system call notification alive while the user returns to CozyChat.
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Start while the activity is still visible, before Android applies background FGS limits.
-        startBackgroundCallOverlay()
+        appHolder?.call?.let { appHolder?.showCallNotification(it) }
     }
 
     override fun onStop() {
@@ -103,7 +57,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        try { unregisterReceiver(overlayActionReceiver) } catch (_: Exception) {}
         super.onDestroy()
     }
 
@@ -121,8 +74,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val filter = IntentFilter(CallOverlayService.ACTION_CONTROL)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(overlayActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(overlayActionReceiver, filter)
         val app = appHolder ?: AppState(applicationContext).also { appHolder = it }
         app.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
         setContent { CozyRoot(app) }
