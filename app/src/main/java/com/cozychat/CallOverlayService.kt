@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.setContent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,9 +113,13 @@ class CallOverlayService : Service() {
         }
     }
     private fun sendAction(action: String) {
-        val i = Intent(this, MainActivity::class.java).putExtra("cozy_call_action", action)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        try { startActivity(i) } catch (_: Exception) {}
+        if (action == "open") {
+            val i = Intent(this, MainActivity::class.java).putExtra("cozy_call_action", action)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            try { startActivity(i) } catch (_: Exception) {}
+        } else {
+            sendBroadcast(Intent(ACTION_CONTROL).setPackage(packageName).putExtra("cozy_call_action", action))
+        }
     }
     private fun removeWindow() { root?.let { try { wm.removeView(it) } catch (_: Exception) {} }; root = null }
     override fun onDestroy() { removeWindow(); super.onDestroy() }
@@ -123,6 +128,7 @@ class CallOverlayService : Service() {
     private fun timeText(s: Int) = "%d:%02d".format(s / 60, s % 60)
     companion object {
         const val ACTION_STOP = "com.cozychat.STOP_CALL_OVERLAY"
+        const val ACTION_CONTROL = "com.cozychat.CALL_OVERLAY_CONTROL"
         const val EXTRA_NAME = "call_name"
         const val EXTRA_AVATAR = "call_avatar"
         const val EXTRA_SECONDS = "call_seconds"
