@@ -37,15 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
-private var appHolder: AppState? = null
+internal var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
     private val overlayActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
-            if (appHolder?.call == null) {
-                sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
-                stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
+            if (!CallIslandAccessibilityService.isEnabled(context)) {
+                appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+                if (appHolder?.call == null) {
+                    sendBroadcast(Intent(CallIslandAccessibilityService.ACTION_HIDE).setPackage(packageName))
+                    stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
+                }
             }
         }
     }
@@ -59,7 +61,20 @@ class MainActivity : ComponentActivity() {
 
     private fun startBackgroundCallOverlay() {
         val active = appHolder?.call ?: return
-        if (!CallIslandAccessibilityService.isEnabled(this) && !Settings.canDrawOverlays(this)) {
+        if (CallIslandAccessibilityService.isEnabled(this)) {
+            sendBroadcast(
+                Intent(CallIslandAccessibilityService.ACTION_SHOW)
+                    .setPackage(packageName)
+                    .putExtra(CallOverlayService.EXTRA_NAME, active.name)
+                    .putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
+                    .putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
+                    .putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
+                    .putExtra(CallOverlayService.EXTRA_HELD, active.held)
+                    .putExtra(CallIslandAccessibilityService.EXTRA_INCOMING, active.incoming)
+            )
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
             appHolder?.showCallNotification(active)
             return
         }
