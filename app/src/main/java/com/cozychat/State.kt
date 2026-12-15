@@ -398,10 +398,14 @@ class AppState(val ctx: Context) {
     }
 
     fun handleCallNotificationAction(action: String?) {
+        val active = call
         when (action) {
             "answer" -> { connectCall(); callMinimized = false }
             "decline", "end" -> { endCall(if (action == "end") "ended" else "declined"); clearCallNotification() }
             "open", "screen" -> { callMinimized = false }
+            "speaker" -> active?.let { it.sp = !it.sp }
+            "mute" -> active?.let { it.mu = !it.mu }
+            "hold" -> active?.let { it.held = !it.held }
         }
     }
 
