@@ -6,8 +6,9 @@ import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.app.PictureInPictureParams
-import android.util.Rational
+import android.content.Intent
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,28 +38,27 @@ import kotlinx.coroutines.delay
 private var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
-    fun minimizeCallToPip() {
-        val active = appHolder?.call ?: return
-        appHolder?.callMinimized = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val params = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build()
-                enterPictureInPictureMode(params)
-            } catch (_: Exception) { }
-        }
-    }
-
     override fun onStart() {
         super.onStart()
-        // Clear stale call notification while the app is visible.
         appHolder?.clearCallNotification()
+        stopService(Intent(this, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
     }
 
     override fun onStop() {
-        // Show the return-to-call notification only after the app leaves the foreground.
-        appHolder?.call?.let { appHolder?.showCallNotification(it) }
+        val active = appHolder?.call
+        if (active != null && Settings.canDrawOverlays(this)) {
+            val overlayIntent = Intent(this, CallOverlayService::class.java).apply {
+                putExtra(CallOverlayService.EXTRA_NAME, active.name)
+                putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
+                putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
+                putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
+                putExtra(CallOverlayService.EXTRA_HELD, active.held)
+            }
+            try { ContextCompat.startForegroundService(this, overlayIntent) }
+            catch (_: Exception) { appHolder?.showCallNotification(active) }
+        } else if (active != null) {
+            appHolder?.showCallNotification(active)
+        }
         super.onStop()
     }
 
