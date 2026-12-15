@@ -36,9 +36,9 @@ class CallOverlayService : LifecycleService() {
     private var root: ComposeView? = null
     private var name = "Call"
     private var avatar = "👤"
-    private var seconds = 0
+    private var seconds by mutableIntStateOf(0)
     private var connected = false
-    private var held = false
+    private var held by mutableStateOf(false)
     private var expanded by mutableStateOf(false)
 
     override fun onCreate() {
