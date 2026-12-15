@@ -6,6 +6,9 @@ import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import android.os.Build
@@ -37,6 +40,13 @@ import kotlinx.coroutines.delay
 private var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
+    private val overlayActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+            if (appHolder?.call == null) stopService(Intent(this@MainActivity, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         appHolder?.clearCallNotification()
@@ -61,6 +71,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        try { unregisterReceiver(overlayActionReceiver) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -77,6 +92,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val filter = IntentFilter(CallOverlayService.ACTION_CONTROL)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(overlayActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(overlayActionReceiver, filter)
         val app = appHolder ?: AppState(applicationContext).also { appHolder = it }
         app.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
         setContent { CozyRoot(app) }
