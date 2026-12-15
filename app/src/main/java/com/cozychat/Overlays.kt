@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
 import android.os.Build
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -296,7 +297,7 @@ fun CallOverlay() {
     val screenWidth = view.resources.displayMetrics.widthPixels
     // A centered physical display cutout is only a placement hint, never a device capability check.
     val hasCenteredCutout = Build.VERSION.SDK_INT >= 28 &&
-        view.rootWindowInsets?.displayCutout?.boundingRects?.any { rect ->
+        ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects?.any { rect ->
             rect.width() > 0 && rect.centerX() in
                 (screenWidth * 0.35f).toInt()..(screenWidth * 0.65f).toInt()
         } == true
@@ -317,7 +318,7 @@ fun CallOverlay() {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (expanded && !hasCenteredCutout) {
-                    IslandControls(call, app, above = true)
+                    IslandControls(call, app)
                 }
                 Row(
                     Modifier
@@ -356,7 +357,7 @@ fun CallOverlay() {
                     }
                 }
                 if (expanded && hasCenteredCutout) {
-                    IslandControls(call, app, above = false)
+                    IslandControls(call, app)
                 }
             }
         }
@@ -377,7 +378,7 @@ fun CallOverlay() {
 }
 
 @Composable
-private fun IslandControls(call: ActiveCall, app: AppState, above: Boolean) {
+private fun IslandControls(call: ActiveCall, app: AppState) {
     Row(
         Modifier
             .widthIn(max = 340.dp)
