@@ -309,9 +309,10 @@ fun CallOverlay() {
                 Modifier
                     .padding(
                         start = 12.dp, end = 12.dp,
-                        top = if (islandMode) 8.dp else 0.dp,
+                        top = if (islandMode) 4.dp else 0.dp,
                         bottom = if (islandMode) 0.dp else 22.dp
                     )
+                    .then(if (islandMode) Modifier.statusBarsPadding() else Modifier)
                     .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
                     .widthIn(min = if (expanded) 300.dp else 124.dp, max = if (expanded) 340.dp else 180.dp)
                     .background(Color(0xFF111116), RR(if (expanded) 30 else 40))
