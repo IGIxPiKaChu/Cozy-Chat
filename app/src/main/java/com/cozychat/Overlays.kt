@@ -292,30 +292,35 @@ fun CallOverlay() {
     val call = app.call ?: return
 
     if (app.callMinimized) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp).navigationBarsPadding()
-                .padding(bottom = 12.dp).neu(RR(24), fill = pal.c2)
-                .tap({ app.callMinimized = false }, down = 0.97f)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                Avatar(call.emoji, call.grad, size = 40.dp)
-                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).background(Green, CircleShape).border(2.dp, pal.c2, CircleShape))
+        Box(Modifier.fillMaxSize().padding(end = 14.dp, bottom = 18.dp).navigationBarsPadding(), contentAlignment = Alignment.BottomEnd) {
+            Row(
+                Modifier.widthIn(min = 218.dp, max = 286.dp)
+                    .neu(RR(30), fill = pal.c2)
+                    .border(1.dp, pal.ac.copy(alpha = 0.22f), RR(30))
+                    .tap({ app.callMinimized = false }, down = 0.97f)
+                    .padding(start = 9.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Box(Modifier.size(43.dp), contentAlignment = Alignment.Center) {
+                    Avatar(call.emoji, call.grad, size = 41.dp)
+                    Box(Modifier.align(Alignment.BottomEnd).size(10.dp).background(Green, CircleShape).border(2.dp, pal.c2, CircleShape))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Txt(call.name, size = 13.5f, weight = FontWeight.ExtraBold, color = pal.tx, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.size(6.dp).background(Green, CircleShape))
+                        Txt(if (call.ok) fmtDur(call.secs) else "Connecting…", size = 11.5f, weight = FontWeight.Bold, color = pal.mu, maxLines = 1)
+                    }
+                }
+                Box(
+                    Modifier.size(39.dp).neu(CircleShape, fill = Red)
+                        .tap({ app.endCall("ended") }, down = 0.9f),
+                    contentAlignment = Alignment.Center
+                ) { ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White) }
             }
-            Column(Modifier.weight(1f)) {
-                Txt(call.name, size = 14f, weight = FontWeight.ExtraBold, color = pal.tx, maxLines = 1)
-                Txt(if (call.ok) "On call · ${fmtDur(call.secs)}" else call.status, size = 11.5f, color = pal.mu, maxLines = 1)
-            }
-            Box(Modifier.size(38.dp).neu(CircleShape, fill = Red).tap({ app.endCall("declined") }), contentAlignment = Alignment.Center) {
-                ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White)
-            }
-            ZIcon("arrow-down", size = 18.dp, tint = pal.tx)
         }
-
-        }    } else {
+    }    } else {
         Box(
             Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
                 awaitPointerEventScope {
