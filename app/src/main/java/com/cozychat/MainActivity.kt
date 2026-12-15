@@ -95,9 +95,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 9101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            appHolder?.call?.let { appHolder?.showCallNotification(it) }
-        }
+        // The ongoing-call notification is posted only after the app actually backgrounds.
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
