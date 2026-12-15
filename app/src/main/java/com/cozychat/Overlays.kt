@@ -414,7 +414,7 @@ private fun IslandControls(call: ActiveCall, app: AppState) {
 @Composable
 private fun IslandAction(icon: String, label: String, onClick: () -> Unit, active: Boolean = false) {
     Column(
-        Modifier.weight(1f).clickable(onClick = onClick).padding(vertical = 2.dp),
+        Modifier.width(66.dp).clickable(onClick = onClick).padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
