@@ -7,6 +7,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import android.view.View
+import android.view.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,9 +73,25 @@ class CallOverlayService : LifecycleService() {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 y = (resources.displayMetrics.density * 42).toInt()
             }
-            try { wm.addView(view, p); root = view } catch (_: Exception) { stopSelf() }
+            try {
+                wm.addView(view, p)
+                root = view
+                if (Build.VERSION.SDK_INT >= 28) {
+                    view.setOnApplyWindowInsetsListener { v, insets ->
+                        val width = resources.displayMetrics.widthPixels
+                        val centered = insets.displayCutout?.boundingRects?.any { rect ->
+                            rect.width() > 0 && rect.centerX() in (width * 0.35f).toInt()..(width * 0.65f).toInt()
+                        } == true
+                        p.gravity = if (centered) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.BOTTOM or Gravity.END
+                        p.y = (resources.displayMetrics.density * if (centered) 4 else 24).toInt()
+                        try { wm.updateViewLayout(v, p) } catch (_: Exception) {}
+                        insets
+                    }
+                    view.requestApplyInsets()
+                }
+            } catch (_: Exception) { stopSelf() }
         } else root?.invalidate()
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     @Composable private fun Pill() {
