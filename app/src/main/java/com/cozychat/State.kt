@@ -364,24 +364,28 @@ class AppState(val ctx: Context) {
                 return PendingIntent.getActivity(ctx, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
             val open = actionIntent("open", 4202)
+            val answer = actionIntent("answer", 4203)
+            val decline = actionIntent("decline", 4204)
+            val hangUp = actionIntent("end", 4205)
+            val person = androidx.core.app.Person.Builder().setName(c.name).setImportant(true).build()
+            val incoming = c.incoming && !c.ok
             val builder = NotificationCompat.Builder(ctx, callChannelId)
                 .setSmallIcon(android.R.drawable.sym_action_call)
-                .setContentTitle(if (c.incoming && !c.ok) "Incoming call" else "Call with ${c.name}")
-                .setContentText(if (c.incoming && !c.ok) "${c.name} is calling you" else "Tap to return to your call")
+                .setContentTitle(if (incoming) "Incoming call" else "Call with ${c.name}")
+                .setContentText(if (incoming) "${c.name} is calling you" else "Tap to return to your call")
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setContentIntent(open)
-                .setFullScreenIntent(open, c.incoming && !c.ok)
-            if (c.incoming && !c.ok) {
-                builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", actionIntent("decline", 4204))
+                .setFullScreenIntent(open, incoming)
+            if (incoming) {
+                builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, decline, answer))
                 builder.addAction(android.R.drawable.ic_menu_view, "Screen call", actionIntent("screen", 4206))
-                builder.addAction(android.R.drawable.sym_action_call, "Answer", actionIntent("answer", 4203))
             } else {
+                builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hangUp))
                 builder.addAction(android.R.drawable.ic_menu_view, "Return to call", open)
-                builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "End", actionIntent("end", 4205))
             }
             NotificationManagerCompat.from(ctx).notify(callNotificationId, builder.build())
         } catch (_: SecurityException) { }
