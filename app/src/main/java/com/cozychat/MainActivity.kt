@@ -130,6 +130,7 @@ fun CozyRoot(app: AppState) {
                 MainUI(app)
             }
             CallOverlay()
+            CallEndedOverlay()
             SheetHost()
             PopupHost()
             ConfettiHost()
@@ -157,11 +158,12 @@ private fun MainUI(app: AppState) {
     val S = app.S
 
     // one place decides what the system Back button does (sheets always win)
-    val hasBackWork = app.sheetEntry != null || (app.call != null && !app.callMinimized) || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
+    val hasBackWork = app.sheetEntry != null || app.endedCall != null || (app.call != null && !app.callMinimized) || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
     BackHandler(enabled = hasBackWork) {
         when {
             app.sheetEntry != null -> app.closeSheet()
-            app.call != null && !app.callMinimized -> app.endCall("declined")
+            app.call != null && !app.callMinimized -> app.callMinimized = true
+            app.endedCall != null -> app.endedCall = null
             app.settingsOpen -> app.settingsBack()
             app.contactProfile -> app.contactProfile = false
             app.chatId != null -> app.closeChat()
