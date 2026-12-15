@@ -393,7 +393,7 @@ class AppState(val ctx: Context) {
 
     fun handleCallNotificationAction(action: String?) {
         when (action) {
-            "answer" -> { connectCall(); callMinimized = false; clearCallNotification() }
+            "answer" -> { connectCall(); callMinimized = false }
             "decline", "end" -> { endCall(if (action == "end") "ended" else "declined"); clearCallNotification() }
             "open" -> { callMinimized = false }
         }
@@ -413,6 +413,7 @@ class AppState(val ctx: Context) {
         if (call != null) return
         call = ActiveCall(grad, name, emoji, grad, video, false)
         callMinimized = false
+        call?.let { showCallNotification(it) }
     }
 
     fun connectCall() {
