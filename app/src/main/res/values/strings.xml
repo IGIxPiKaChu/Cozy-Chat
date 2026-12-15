@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_island_accessibility_description">Displays your active CozyChat call controls above other apps. CozyChat does not read or collect screen content.</string>
+</resources>
