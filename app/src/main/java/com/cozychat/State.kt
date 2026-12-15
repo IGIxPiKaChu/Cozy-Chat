@@ -342,6 +342,7 @@ class AppState(val ctx: Context) {
     var callId = 20
     var call by mutableStateOf<ActiveCall?>(null)
     var callMinimized by mutableStateOf(false)
+    var endedCall by mutableStateOf<ActiveCall?>(null)
 
     private val callNotificationId = 4201
     private val callChannelId = "cozy_calls"
@@ -430,6 +431,7 @@ class AppState(val ctx: Context) {
     fun startCall(contactId: Int, video: Boolean, incoming: Boolean = false) {
         if (call != null) return
         val c = contact(contactId)
+        endedCall = null
         call = ActiveCall(c.id, c.name, c.emoji, c.id, video, incoming)
         callMinimized = false
         if (incoming) hapPattern(longArrayOf(0, 300, 200, 300, 200, 300))
@@ -437,6 +439,7 @@ class AppState(val ctx: Context) {
 
     fun startCallWith(name: String, emoji: String, grad: Int, video: Boolean) {
         if (call != null) return
+        endedCall = null
         call = ActiveCall(grad, name, emoji, grad, video, false)
         callMinimized = false
         // Notification is posted by MainActivity only after it moves to the background.
@@ -451,6 +454,7 @@ class AppState(val ctx: Context) {
         val c = call ?: return
         call = null
         callMinimized = false
+        if (why == "ended" || why == "remote") endedCall = c
         clearCallNotification()
         val dir = if (c.incoming) (if (c.ok) "in" else "miss") else "out"
         val un = c.incoming && !c.ok && why == "missed"
