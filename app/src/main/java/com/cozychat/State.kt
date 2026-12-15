@@ -376,8 +376,9 @@ class AppState(val ctx: Context) {
                 .setContentIntent(open)
                 .setFullScreenIntent(open, c.incoming && !c.ok)
             if (c.incoming && !c.ok) {
-                builder.addAction(android.R.drawable.sym_action_call, "Answer", actionIntent("answer", 4203))
                 builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", actionIntent("decline", 4204))
+                builder.addAction(android.R.drawable.ic_menu_view, "Screen call", actionIntent("screen", 4206))
+                builder.addAction(android.R.drawable.sym_action_call, "Answer", actionIntent("answer", 4203))
             } else {
                 builder.addAction(android.R.drawable.ic_menu_view, "Return to call", open)
                 builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "End", actionIntent("end", 4205))
@@ -395,7 +396,7 @@ class AppState(val ctx: Context) {
         when (action) {
             "answer" -> { connectCall(); callMinimized = false }
             "decline", "end" -> { endCall(if (action == "end") "ended" else "declined"); clearCallNotification() }
-            "open" -> { callMinimized = false }
+            "open", "screen" -> { callMinimized = false }
         }
     }
 
