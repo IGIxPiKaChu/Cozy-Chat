@@ -353,7 +353,7 @@ fun CallOverlay() {
                         Txt(if (call.held) "On hold" else if (call.ok) "Ongoing · ${fmtDur(call.secs)}" else "Connecting…", size = 11.5f, color = Color(0xFFB8B8C2), maxLines = 1)
                     }
                     Box(Modifier.size(32.dp).background(Color(0xFF292930), CircleShape).tap({ app.callMinimized = false }, down = 0.9f), contentAlignment = Alignment.Center) {
-                        ZIcon("maximize-2", size = 15.dp, tint = Color.White)
+                        ZIcon("arrow-out", size = 15.dp, tint = Color.White)
                     }
                     Box(Modifier.size(32.dp).background(Red, CircleShape).tap({ app.endCall("ended") }, down = 0.9f), contentAlignment = Alignment.Center) {
                         ZIcon("phone", Modifier.rotate(135f), size = 15.dp, tint = Color.White)
@@ -363,16 +363,22 @@ fun CallOverlay() {
             if (expanded) {
                 Row(
                     Modifier.align(if (islandMode) Alignment.TopCenter else Alignment.BottomEnd)
-                        .padding(top = if (islandMode) 88.dp else 0.dp, bottom = if (islandMode) 0.dp else 92.dp, end = if (islandMode) 0.dp else 14.dp)
+                        .padding(top = if (islandMode) 88.dp else 0.dp, bottom = if (islandMode) 92.dp else 92.dp, end = if (islandMode) 0.dp else 14.dp)
                         .background(Color(0xFF17171D), RR(24))
                         .border(1.dp, Color.White.copy(alpha = 0.1f), RR(24))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IslandAction(if (call.sp) "volume" else "volume-2", if (call.sp) "Speaker on" else "Speaker", { call.sp = !call.sp }, call.sp)
-                    IslandAction(if (call.mu) "mic-off" else "mic", if (call.mu) "Unmute" else "Mute", { call.mu = !call.mu }, call.mu)
-                    IslandAction(if (call.held) "play" else "pause", if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
+                    if (call.incoming && !call.ok) {
+                        IslandAction("phone", "Answer", { app.connectCall() }, true)
+                        IslandAction("x", "Decline", { app.endCall("declined") })
+                    } else {
+                        IslandAction("volume", if (call.sp) "Speaker on" else "Speaker", { call.sp = !call.sp }, call.sp)
+                        IslandAction("mic", if (call.mu) "Unmute" else "Mute", { call.mu = !call.mu }, call.mu)
+                        IslandAction(if (call.held) "play" else "pause", if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
+                        IslandAction("arrow-out", "Full screen", { app.callMinimized = false })
+                    }
                 }
             }
         }
