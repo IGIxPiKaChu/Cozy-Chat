@@ -319,9 +319,9 @@ private fun CallScreen(c: ActiveCall) {
     val bob by t.animateFloat(0f, -5f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "bob")
     val pulse by t.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "pulse")
     val surface = Color.White.copy(alpha = if (pal.dark) 0.10f else 0.56f)
-    val textColor = Ink
+    val textColor = pal.tx
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(P4, P5, Color(0xFFF8F4FF))))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pal.bg, P4.copy(alpha = 0.42f), pal.bg)))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .padding(horizontal = 22.dp, vertical = 16.dp),
@@ -356,32 +356,32 @@ private fun CallScreen(c: ActiveCall) {
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(204.dp), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(190.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.45f }
-                            .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                        Modifier.size(190.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.36f }
+                            .border(1.5.dp, pal.ac.copy(alpha = 0.55f), CircleShape)
                     )
                     Box(
-                        Modifier.size(164.dp).border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape)
-                            .padding(12.dp).neu(CircleShape, fill = Color.White.copy(alpha = 0.42f)),
+                        Modifier.size(158.dp).neu(CircleShape, fill = pal.c2).padding(7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationY = bob }, contentAlignment = Alignment.Center) {
-                            Txt(c.emoji, size = 72f)
+                            Avatar(c.emoji, c.grad, size = 144.dp)
                         }
                     }
                     if (c.ok) Box(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 22.dp)
-                            .size(17.dp).background(Green, CircleShape).border(3.dp, P4, CircleShape)
+                        Modifier.align(Alignment.BottomEnd).padding(end = 25.dp, bottom = 22.dp)
+                            .size(17.dp).background(Green, CircleShape).border(3.dp, pal.bg, CircleShape)
                     )
                 }
                 Spacer(Modifier.height(24.dp))
             }
-            Head(c.name, size = 29f, color = textColor, align = TextAlign.Center)
             Txt(
                 if (ringing) "Incoming " + (if (c.video) "video " else "") + "call"
-                else if (c.ok) c.status else if (c.status.isBlank()) "Calling…" else c.status,
-                Modifier.padding(top = 5.dp), size = 14.5f, weight = FontWeight.Bold,
-                color = textColor.copy(alpha = 0.78f)
+                else if (c.ok) "Connected" else if (c.status.isBlank()) "Calling…" else c.status,
+                Modifier.padding(bottom = 5.dp), size = 13.5f, weight = FontWeight.Bold,
+                color = textColor.copy(alpha = 0.72f)
             )
+            Head(c.name, size = 28f, color = textColor, align = TextAlign.Center)
+            if (c.ok) Txt(c.status, Modifier.padding(top = 4.dp), size = 13f, weight = FontWeight.SemiBold, color = textColor.copy(alpha = 0.72f))
             if (c.ok && !c.video) {
                 Row(Modifier.padding(top = 18.dp).height(30.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     for (j in 0 until 11) {
@@ -430,7 +430,7 @@ private fun CallScreen(c: ActiveCall) {
                     CallCtl("users", "Add", false) { app.toast("Add people", "Group calls are coming soon", "👥") }
                 }
                 Spacer(Modifier.height(22.dp))
-                Box(Modifier.size(68.dp).tap({ app.endCall("declined") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(66.dp).tap({ app.endCall("declined") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
                     ZIcon("phone", Modifier.rotate(135f), size = 28.dp, tint = Color.White)
                 }
                 Txt("End call", Modifier.padding(top = 7.dp), size = 12.5f, weight = FontWeight.Bold, color = textColor.copy(alpha = 0.75f))
