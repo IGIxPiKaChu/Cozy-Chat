@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -417,7 +416,6 @@ private fun IslandAction(icon: String, label: String, onClick: () -> Unit, activ
 private fun CallScreen(c: ActiveCall) {
     val app = LocalApp.current
     val pal = LocalPal.current
-    val activity = LocalContext.current as? MainActivity
     BackHandler(enabled = app.sheetEntry == null) { app.endCall("declined") }
     LaunchedEffect(c) {
         if (c.incoming) {
@@ -459,7 +457,7 @@ private fun CallScreen(c: ActiveCall) {
                 }
                 Box(
                     Modifier.size(38.dp).neu(CircleShape, fill = surface)
-                        .tap({ if (activity != null) activity.minimizeCallToPip() else app.callMinimized = true }, down = 0.94f),
+                        .tap({ app.callMinimized = true }, down = 0.94f),
                     contentAlignment = Alignment.Center
                 ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
