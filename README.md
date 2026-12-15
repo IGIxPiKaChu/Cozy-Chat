@@ -25,3 +25,4 @@ The Help & about page checks the public `IGIxPiKaChu/Cozy-Chat` GitHub Releases 
 ## Build debug APK
 
 Use JDK 17 and Android SDK platform 35, then run `./gradlew --no-daemon assembleDebug`. The APK is written to `app/build/outputs/apk/debug/`.
+
