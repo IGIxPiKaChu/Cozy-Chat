@@ -83,10 +83,10 @@ fun CozyRoot(app: AppState) {
             Updater.get(app).autoCheck()
         }
     }
-    LaunchedEffect(app.call?.incoming, app.call?.contactId) {
+    LaunchedEffect(app.call?.contactId) {
         val active = app.call
         val activity = view.context as? Activity
-        if (active?.incoming == true && Build.VERSION.SDK_INT >= 33 && activity != null &&
+        if (active != null && Build.VERSION.SDK_INT >= 33 && activity != null &&
             activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9101)
         }
