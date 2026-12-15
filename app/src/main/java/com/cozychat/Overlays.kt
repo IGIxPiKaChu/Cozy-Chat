@@ -320,7 +320,7 @@ fun CallOverlay() {
                 ) { ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White) }
             }
         }
-    }    } else {
+    } else {
         Box(
             Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
                 awaitPointerEventScope {
