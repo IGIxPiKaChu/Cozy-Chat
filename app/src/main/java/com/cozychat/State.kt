@@ -112,6 +112,7 @@ class ActiveCall(val contactId: Int, val name: String, val emoji: String, val gr
     var mu by mutableStateOf(false)
     var sp by mutableStateOf(false)
     var camOff by mutableStateOf(false)
+    var held by mutableStateOf(false)
     var status by mutableStateOf(if (incoming) (if (video) "Incoming video call…" else "Incoming call…") else "Calling…")
 }
 
