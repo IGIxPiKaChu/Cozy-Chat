@@ -310,6 +310,8 @@ fun CallOverlay() {
     val app = LocalApp.current
     val pal = LocalPal.current
     val call = app.call ?: return
+
+    // Keep call lifecycle timers running even while the full-screen UI is minimized.
     LaunchedEffect(call) {
         if (call.incoming) {
             delay(22000)
@@ -327,132 +329,21 @@ fun CallOverlay() {
             if (app.call === call) { call.secs++; call.status = fmtDur(call.secs) }
         }
     }
-    val view = LocalView.current
-    val screenWidth = view.resources.displayMetrics.widthPixels
-    val hasCenteredCutout = Build.VERSION.SDK_INT >= 28 &&
-        ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects?.any { rect ->
-            rect.width() > 0 && rect.centerX() in
-                (screenWidth * 0.35f).toInt()..(screenWidth * 0.65f).toInt()
-        } == true
-    var expanded by remember(call.contactId) { mutableStateOf(false) }
 
-    if (app.callMinimized) {
-        Box(Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .align(if (hasCenteredCutout) Alignment.TopCenter else Alignment.BottomEnd)
-                    .then(if (hasCenteredCutout) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
-                    .padding(
-                        start = 12.dp, end = 12.dp,
-                        top = if (hasCenteredCutout) 4.dp else 0.dp,
-                        bottom = if (hasCenteredCutout) 18.dp else 18.dp
-                    )
-                    .widthIn(min = if (expanded) 300.dp else 188.dp, max = 340.dp)
-                    .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 430f))
-                    .background(Color(0xFF111116), RR(if (expanded) 28 else 38))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), RR(if (expanded) 28 else 38))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { expanded = !expanded },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(Modifier.size(if (expanded) 40.dp else 34.dp), contentAlignment = Alignment.Center) {
-                        Avatar(call.emoji, call.grad, size = if (expanded) 38.dp else 32.dp)
-                        Box(Modifier.align(Alignment.BottomEnd).size(8.dp)
-                            .background(Green, CircleShape)
-                            .border(1.dp, Color(0xFF111116), CircleShape))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Txt(call.name, size = 14f, weight = FontWeight.ExtraBold,
-                            color = Color.White, maxLines = 1)
-                        Txt(
-                            when {
-                                call.incoming && !call.ok -> "Incoming call"
-                                call.held -> "On hold"
-                                call.ok -> fmtDur(call.secs)
-                                else -> "Connecting…"
-                            },
-                            size = 11.5f, color = Color(0xFFD0D0D8), maxLines = 1
-                        )
-                    }
-                    if (expanded) {
-                        Box(Modifier.size(34.dp).background(Color(0xFF303039), CircleShape)
-                            .tap({ app.callMinimized = false }, down = 0.9f), contentAlignment = Alignment.Center) {
-                            ZIcon("arrow-out", size = 15.dp, tint = Color.White)
-                        }
-                        Box(Modifier.size(34.dp).background(Red, CircleShape)
-                            .tap({ app.endCall(if (call.incoming && !call.ok) "declined" else "ended") }, down = 0.9f), contentAlignment = Alignment.Center) {
-                            ZIcon("phone", Modifier.rotate(135f), size = 15.dp, tint = Color.White)
-                        }
-                    } else {
-                        Txt(if (call.ok) fmtDur(call.secs) else "LIVE", size = 11f,
-                            weight = FontWeight.Bold, color = Color(0xFFFFC34D), maxLines = 1)
-                    }
-                }
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = fadeIn(tween(140)) + expandVertically(spring(dampingRatio = 0.82f, stiffness = 430f)),
-                    exit = fadeOut(tween(100)) + shrinkVertically(tween(160))
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Spacer(Modifier.height(9.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
-                        Spacer(Modifier.height(8.dp))
-                        IslandControls(call, app)
-                    }
+    // The system call notification is the only minimized-call surface.
+    if (app.callMinimized) return
+
+    Box(
+        Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { it.consume() }
                 }
             }
         }
-    } else {
-        Box(
-            Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { it.consume() }
-                    }
-                }
-            }
-        ) {
-            CallScreen(call)
-        }
-    }
-}
-
-@Composable
-private fun IslandControls(call: ActiveCall, app: AppState) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (call.incoming && !call.ok) {
-            IslandAction("phone", "Answer", { app.connectCall() }, true)
-            IslandAction("x", "Decline", { app.endCall("declined") })
-        } else {
-            IslandAction("volume", "Speaker", { call.sp = !call.sp }, call.sp)
-            IslandAction("mic", "Mute", { call.mu = !call.mu }, call.mu)
-            IslandAction(if (call.held) "play" else "pause",
-                if (call.held) "Resume" else "Hold", { call.held = !call.held }, call.held)
-            IslandAction("arrow-out", "Full screen", { app.callMinimized = false })
-        }
-    }
-}
-@Composable
-private fun IslandAction(icon: String, label: String, onClick: () -> Unit, active: Boolean = false) {
-    Column(
-        Modifier.width(66.dp).clickable(onClick = onClick).padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(
-            Modifier.size(38.dp).background(if (active) Color(0xFFFFB52E) else Color(0xFF303038), CircleShape),
-            contentAlignment = Alignment.Center
-        ) { ZIcon(icon, size = 17.dp, tint = if (active) Color(0xFF211A12) else Color.White) }
-        Txt(label, size = 10.5f, color = Color.White, maxLines = 1)
+        CallScreen(call)
     }
 }
 
@@ -476,7 +367,7 @@ private fun CallScreen(c: ActiveCall) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Row(
                         Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -486,24 +377,6 @@ private fun CallScreen(c: ActiveCall) {
                         Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = textColor)
                     }
                 }
-                Box(
-                    Modifier.size(38.dp).neu(CircleShape, fill = surface)
-                        .tap({
-                            app.callMinimized = true
-                            if (!CallIslandAccessibilityService.isEnabled(context)) {
-                                app.sheet { dismiss ->
-                                    SheetTitle("Enable the CozyChat call island")
-                                    SheetText("To keep one combined call pill visible over other apps and the status bar, CozyChat uses Android's Accessibility Service only to display its call controls. It receives window-change events but does not read screen text, inspect app content, or capture the screen. You can turn it off anytime in Android Settings.")
-                                    SheetBtn("Continue to Accessibility settings", {
-                                        dismiss()
-                                        try { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
-                                    }, icon = "🛡️")
-                                    SheetBtn("Not now", dismiss)
-                                }
-                            }
-                        }, down = 0.94f),
-                    contentAlignment = Alignment.Center
-                ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
             Spacer(Modifier.height(28.dp))
             if (c.video && c.ok) {
