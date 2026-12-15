@@ -4,6 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -335,6 +340,64 @@ class AppState(val ctx: Context) {
     val calls = mutableStateListOf<CallLog>().apply { addAll(seedCalls()) }
     var callId = 20
     var call by mutableStateOf<ActiveCall?>(null)
+    var callMinimized by mutableStateOf(false)
+
+    private val callNotificationId = 4201
+    private val callChannelId = "cozy_calls"
+
+    fun showCallNotification(c: ActiveCall) {
+        try {
+            val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(callChannelId, "Calls", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Incoming and ongoing CozyChat calls"
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    enableVibration(true)
+                }
+                manager.createNotificationChannel(channel)
+            }
+            fun actionIntent(action: String, requestCode: Int): PendingIntent {
+                val intent = Intent(ctx, MainActivity::class.java).apply {
+                    putExtra("cozy_call_action", action)
+                    flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
+                return PendingIntent.getActivity(ctx, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            }
+            val open = actionIntent("open", 4202)
+            val builder = NotificationCompat.Builder(ctx, callChannelId)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle(if (c.incoming && !c.ok) "Incoming call" else "Call with ${c.name}")
+                .setContentText(if (c.incoming && !c.ok) "${c.name} is calling you" else "Tap to return to your call")
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(open)
+                .setFullScreenIntent(open, c.incoming && !c.ok)
+            if (c.incoming && !c.ok) {
+                builder.addAction(android.R.drawable.sym_action_call, "Answer", actionIntent("answer", 4203))
+                builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", actionIntent("decline", 4204))
+            } else {
+                builder.addAction(android.R.drawable.ic_menu_view, "Return to call", open)
+                builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "End", actionIntent("end", 4205))
+            }
+            NotificationManagerCompat.from(ctx).notify(callNotificationId, builder.build())
+        } catch (_: SecurityException) { }
+        catch (_: Exception) { }
+    }
+
+    fun clearCallNotification() {
+        try { NotificationManagerCompat.from(ctx).cancel(callNotificationId) } catch (_: Exception) { }
+    }
+
+    fun handleCallNotificationAction(action: String?) {
+        when (action) {
+            "answer" -> { connectCall(); callMinimized = false; clearCallNotification() }
+            "decline", "end" -> { endCall(if (action == "end") "ended" else "declined"); clearCallNotification() }
+            "open" -> { callMinimized = false }
+        }
+    }
 
     fun contact(id: Int): Contact = Contacts.firstOrNull { it.id == id } ?: Contact(id, "Unknown", "👤")
 
@@ -342,22 +405,26 @@ class AppState(val ctx: Context) {
         if (call != null) return
         val c = contact(contactId)
         call = ActiveCall(c.id, c.name, c.emoji, c.id, video, incoming)
-        if (incoming) hapPattern(longArrayOf(0, 300, 200, 300, 200, 300))
+        callMinimized = false
+        if (incoming) { hapPattern(longArrayOf(0, 300, 200, 300, 200, 300)); showCallNotification(call!!) }
     }
 
     fun startCallWith(name: String, emoji: String, grad: Int, video: Boolean) {
         if (call != null) return
         call = ActiveCall(grad, name, emoji, grad, video, false)
+        callMinimized = false
     }
 
     fun connectCall() {
         val c = call ?: return
-        c.ok = true; c.secs = 0; c.status = "0:00"; hap(60)
+        c.ok = true; c.secs = 0; c.status = "0:00"; hap(60); showCallNotification(c)
     }
 
     fun endCall(why: String) {
         val c = call ?: return
         call = null
+        callMinimized = false
+        clearCallNotification()
         val dir = if (c.incoming) (if (c.ok) "in" else "miss") else "out"
         val un = c.incoming && !c.ok && why == "missed"
         calls.add(0, CallLog(++callId, c.contactId, dir, c.video, nowTime(), if (c.ok) c.secs else 0, 0, un))
