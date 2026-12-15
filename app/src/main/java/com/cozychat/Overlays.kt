@@ -474,9 +474,16 @@ private fun CallScreen(c: ActiveCall) {
                     Modifier.size(38.dp).neu(CircleShape, fill = surface)
                         .tap({
                             app.callMinimized = true
-                            if (!Settings.canDrawOverlays(context)) {
-                                val permissionIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
-                                try { context.startActivity(permissionIntent) } catch (_: Exception) {}
+                            if (!CallIslandAccessibilityService.isEnabled(context)) {
+                                app.sheet { dismiss ->
+                                    SheetTitle("Enable the CozyChat call island")
+                                    SheetText("To keep one combined call pill visible over other apps and the status bar, CozyChat uses Android's Accessibility Service only to display its call controls. It receives window-change events but does not read screen text, inspect app content, or capture the screen. You can turn it off anytime in Android Settings.")
+                                    SheetBtn("Continue to Accessibility settings", {
+                                        dismiss()
+                                        try { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+                                    }, icon = "🛡️")
+                                    SheetBtn("Not now", dismiss)
+                                }
                             }
                         }, down = 0.94f),
                     contentAlignment = Alignment.Center
