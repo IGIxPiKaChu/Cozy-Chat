@@ -17,11 +17,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntOffset
 import android.os.Build
-import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
@@ -296,13 +293,14 @@ fun CallOverlay() {
     val pal = LocalPal.current
     val call = app.call ?: return
     val view = LocalView.current
-    val hasCutout = Build.VERSION.SDK_INT >= 28 &&
-        view.rootWindowInsets?.displayCutout?.boundingRects?.isNotEmpty() == true
-    var islandMode by remember(call.contactId) { mutableStateOf(hasCutout) }
+    val screenWidth = view.resources.displayMetrics.widthPixels
+    val hasIslandCutout = Build.VERSION.SDK_INT >= 28 &&
+        view.rootWindowInsets?.displayCutout?.boundingRects?.any { cutout ->
+            cutout.centerX() in (screenWidth * 0.35f).toInt()..(screenWidth * 0.65f).toInt()
+        } == true
+    var islandMode by remember(call.contactId) { mutableStateOf(hasIslandCutout) }
     var expanded by remember(call.contactId) { mutableStateOf(false) }
-    var dragX by remember(call.contactId) { mutableFloatStateOf(0f) }
-    var dragY by remember(call.contactId) { mutableFloatStateOf(0f) }
-    LaunchedEffect(hasCutout) { if (hasCutout) islandMode = true }
+    LaunchedEffect(hasIslandCutout) { islandMode = hasIslandCutout }
 
     if (app.callMinimized) {
         Box(Modifier.fillMaxSize(), contentAlignment = if (islandMode) Alignment.TopCenter else Alignment.BottomEnd) {
@@ -314,29 +312,9 @@ fun CallOverlay() {
                         bottom = if (islandMode) 0.dp else 22.dp
                     )
                     .then(if (islandMode) Modifier.statusBarsPadding() else Modifier)
-                    .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
                     .widthIn(min = if (expanded) 300.dp else 124.dp, max = if (expanded) 340.dp else 180.dp)
                     .background(Color(0xFF111116), RR(if (expanded) 30 else 40))
                     .border(1.dp, Color.White.copy(alpha = 0.13f), RR(if (expanded) 30 else 40))
-                    .pointerInput(call.contactId) {
-                        detectDragGestures(
-                            onDrag = { change, amount ->
-                                change.consume()
-                                dragX += amount.x
-                                dragY += amount.y
-                            },
-                            onDragEnd = {
-                                if (dragY < -120f) {
-                                    islandMode = true
-                                    dragX = 0f; dragY = 0f
-                                } else if (dragY > 140f) {
-                                    islandMode = false
-                                    expanded = false
-                                    dragX = 0f; dragY = 0f
-                                }
-                            }
-                        )
-                    }
                     .clickable { expanded = !expanded }
                     .padding(horizontal = if (expanded) 15.dp else 10.dp, vertical = if (expanded) 13.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
