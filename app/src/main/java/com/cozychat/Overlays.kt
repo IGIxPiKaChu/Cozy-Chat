@@ -461,7 +461,7 @@ private fun CallScreen(c: ActiveCall) {
     val app = LocalApp.current
     val pal = LocalPal.current
     val context = LocalContext.current
-remove call screen effects/back handler    val ringing = c.incoming && !c.ok
+    val ringing = c.incoming && !c.ok
     val t = rememberInfiniteTransition(label = "call")
     val bob by t.animateFloat(0f, -5f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "bob")
     val pulse by t.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "pulse")
