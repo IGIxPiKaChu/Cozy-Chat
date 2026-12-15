@@ -162,7 +162,10 @@ private fun MainUI(app: AppState) {
     BackHandler(enabled = hasBackWork) {
         when {
             app.sheetEntry != null -> app.closeSheet()
-            app.call != null && !app.callMinimized -> app.callMinimized = true
+            app.call != null && !app.callMinimized -> {
+                app.callMinimized = true
+                app.call?.let { app.showCallNotification(it) }
+            }
             app.endedCall != null -> app.endedCall = null
             app.settingsOpen -> app.settingsBack()
             app.contactProfile -> app.contactProfile = false
