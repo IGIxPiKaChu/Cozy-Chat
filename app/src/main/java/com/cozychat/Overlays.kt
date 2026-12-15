@@ -311,7 +311,7 @@ fun CallOverlay() {
             Box(Modifier.size(38.dp).neu(CircleShape, fill = Red).tap({ app.endCall("declined") }), contentAlignment = Alignment.Center) {
                 ZIcon("phone", Modifier.rotate(135f), size = 17.dp, tint = Color.White)
             }
-            ZIcon("chevron-up", size = 18.dp, tint = pal.tx)
+            ZIcon("arrow-down", size = 18.dp, tint = pal.tx)
         }
 
         }    } else {
@@ -377,7 +377,7 @@ private fun CallScreen(c: ActiveCall) {
                     Modifier.size(38.dp).neu(CircleShape, fill = surface)
                         .tap({ app.callMinimized = true }, down = 0.94f),
                     contentAlignment = Alignment.Center
-                ) { ZIcon("minus", size = 19.dp, tint = textColor) }
+                ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
             Spacer(Modifier.height(22.dp))
             if (c.video && c.ok) {
