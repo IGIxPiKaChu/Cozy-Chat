@@ -5,6 +5,9 @@ package com.cozychat
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.app.PictureInPictureParams
+import android.util.Rational
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -34,6 +37,29 @@ import kotlinx.coroutines.delay
 private var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
+    fun minimizeCallToPip() {
+        val active = appHolder?.call ?: return
+        appHolder?.callMinimized = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            } catch (_: Exception) { }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (appHolder?.call?.ok == true) minimizeCallToPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        appHolder?.callMinimized = isInPictureInPictureMode
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
