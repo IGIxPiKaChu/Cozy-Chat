@@ -53,21 +53,32 @@ class MainActivity : ComponentActivity() {
         stopService(Intent(this, CallOverlayService::class.java).setAction(CallOverlayService.ACTION_STOP))
     }
 
+    private fun startBackgroundCallOverlay() {
+        val active = appHolder?.call ?: return
+        if (!Settings.canDrawOverlays(this)) {
+            appHolder?.showCallNotification(active)
+            return
+        }
+        val overlayIntent = Intent(this, CallOverlayService::class.java).apply {
+            putExtra(CallOverlayService.EXTRA_NAME, active.name)
+            putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
+            putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
+            putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
+            putExtra(CallOverlayService.EXTRA_HELD, active.held)
+        }
+        try { ContextCompat.startForegroundService(this, overlayIntent) }
+        catch (_: Exception) { appHolder?.showCallNotification(active) }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Start while the activity is still visible, before Android applies background FGS limits.
+        startBackgroundCallOverlay()
+    }
+
     override fun onStop() {
         val active = appHolder?.call
-        if (active != null && Settings.canDrawOverlays(this)) {
-            val overlayIntent = Intent(this, CallOverlayService::class.java).apply {
-                putExtra(CallOverlayService.EXTRA_NAME, active.name)
-                putExtra(CallOverlayService.EXTRA_AVATAR, active.emoji)
-                putExtra(CallOverlayService.EXTRA_SECONDS, active.secs)
-                putExtra(CallOverlayService.EXTRA_CONNECTED, active.ok)
-                putExtra(CallOverlayService.EXTRA_HELD, active.held)
-            }
-            try { ContextCompat.startForegroundService(this, overlayIntent) }
-            catch (_: Exception) { appHolder?.showCallNotification(active) }
-        } else if (active != null) {
-            appHolder?.showCallNotification(active)
-        }
+        if (active != null && !Settings.canDrawOverlays(this)) appHolder?.showCallNotification(active)
         super.onStop()
     }
 
