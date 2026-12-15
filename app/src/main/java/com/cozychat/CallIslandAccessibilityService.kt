@@ -87,6 +87,25 @@ class CallIslandAccessibilityService : AccessibilityService(), LifecycleOwner {
                     )
                     attachIsland()
                 }
+                CallOverlayService.ACTION_CONTROL -> {
+                    appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+                    val active = appHolder?.call
+                    if (active == null) {
+                        callState = IslandCallState()
+                        detachIsland()
+                    } else {
+                        callState = callState.copy(
+                            name = active.name,
+                            avatar = active.emoji,
+                            seconds = active.secs,
+                            connected = active.ok,
+                            held = active.held,
+                            incoming = active.incoming,
+                            speaker = active.sp,
+                            muted = active.mu
+                        )
+                    }
+                }
                 ACTION_HIDE -> {
                     callState = IslandCallState()
                     detachIsland()
@@ -106,6 +125,7 @@ class CallIslandAccessibilityService : AccessibilityService(), LifecycleOwner {
             addAction(ACTION_SHOW)
             addAction(ACTION_UPDATE)
             addAction(ACTION_HIDE)
+            addAction(CallOverlayService.ACTION_CONTROL)
         }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(islandReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
