@@ -25,6 +25,8 @@ import android.provider.Settings
 import androidx.core.view.ViewCompat
 import android.os.Build
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
 
@@ -215,13 +217,13 @@ fun PopupHost() {
             exit = if (top) slideOutVertically { -it } + fadeOut() else if (center) scaleOut(targetScale = 0.9f) + fadeOut() else slideOutVertically { it / 2 } + fadeOut()
         ) {
             val m = shown
-            if (m != null) PopupCard(style, m, false) { m.onClick?.invoke(); app.dismissPopup() }
+            if (m != null) PopupCard(style, m, false, onDismiss = { app.dismissPopup() }) { m.onClick?.invoke(); app.dismissPopup() }
         }
     }
 }
 
 @Composable
-fun PopupCard(style: String, m: PopupMsg, preview: Boolean = false, onTap: () -> Unit) {
+fun PopupCard(style: String, m: PopupMsg, preview: Boolean = false, onDismiss: (() -> Unit)? = null, onTap: () -> Unit) {
     val bottomPad = if (preview) 0.dp else 92.dp
     val pal = LocalPal.current
     val sub = m.sub
@@ -231,7 +233,8 @@ fun PopupCard(style: String, m: PopupMsg, preview: Boolean = false, onTap: () ->
             if (sub.isNotEmpty()) Txt(sub, size = 12.5f, color = c2, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
-    when (style) {
+    Box {
+        when (style) {
         "Island" -> Row(
             Modifier.padding(8.dp).tap(onTap, down = 0.97f).neu(RR(30), fill = Color.Black).padding(start = 14.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -271,6 +274,16 @@ fun PopupCard(style: String, m: PopupMsg, preview: Boolean = false, onTap: () ->
                 EmojiIcon(m.icon, 24.dp); textBlock(pal.tx, pal.mu)
             }
         }
+        }
+        if (!preview && onDismiss != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(30.dp).clip(CircleShape)
+                    .background(Color(0x66000000))
+                    .clickable(onClick = onDismiss)
+                    .semantics { contentDescription = "Dismiss message" },
+                contentAlignment = Alignment.Center
+            ) { ZIcon("x", size = 16.dp, tint = Color.White) }
+        }
     }
 }
 
@@ -297,6 +310,23 @@ fun CallOverlay() {
     val app = LocalApp.current
     val pal = LocalPal.current
     val call = app.call ?: return
+    LaunchedEffect(call) {
+        if (call.incoming) {
+            delay(22000)
+            if (!call.ok && app.call === call) app.endCall("missed")
+        } else {
+            delay(1800)
+            if (!call.ok && app.call === call) call.status = "Ringing…"
+            delay(2600)
+            if (!call.ok && app.call === call) app.connectCall()
+        }
+    }
+    LaunchedEffect(call, call.ok) {
+        if (call.ok) while (app.call === call) {
+            delay(1000)
+            if (app.call === call) { call.secs++; call.status = fmtDur(call.secs) }
+        }
+    }
     val view = LocalView.current
     val screenWidth = view.resources.displayMetrics.widthPixels
     val hasCenteredCutout = Build.VERSION.SDK_INT >= 28 &&
@@ -431,22 +461,7 @@ private fun CallScreen(c: ActiveCall) {
     val app = LocalApp.current
     val pal = LocalPal.current
     val context = LocalContext.current
-    BackHandler(enabled = app.sheetEntry == null) { app.endCall("declined") }
-    LaunchedEffect(c) {
-        if (c.incoming) {
-            delay(22000)
-            if (!c.ok && app.call === c) app.endCall("missed")
-        } else {
-            delay(1800)
-            if (!c.ok && app.call === c) c.status = "Ringing…"
-            delay(2600)
-            if (!c.ok && app.call === c) app.connectCall()
-        }
-    }
-    LaunchedEffect(c.ok) {
-        if (c.ok) while (true) { delay(1000); c.secs++; c.status = fmtDur(c.secs) }
-    }
-    val ringing = c.incoming && !c.ok
+remove call screen effects/back handler    val ringing = c.incoming && !c.ok
     val t = rememberInfiniteTransition(label = "call")
     val bob by t.animateFloat(0f, -5f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "bob")
     val pulse by t.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "pulse")
@@ -456,7 +471,8 @@ private fun CallScreen(c: ActiveCall) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pal.bg, P4.copy(alpha = 0.42f), pal.bg)))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -489,11 +505,10 @@ private fun CallScreen(c: ActiveCall) {
                     contentAlignment = Alignment.Center
                 ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(14.dp))
             if (c.video && c.ok) {
                 Box(
-                    Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 390.dp)
-                        .aspectRatio(0.82f).neu(RR(30), brush = Brush.linearGradient(listOf(P5, P3))),
+                    Modifier.fillMaxWidth().aspectRatio(0.9f).heightIn(max = 280.dp).neu(RR(30), brush = Brush.linearGradient(listOf(P5, P3))),
                     contentAlignment = Alignment.Center
                 ) {
                     Txt(c.emoji, Modifier.offset(y = bob.dp), size = 104f)
@@ -503,9 +518,9 @@ private fun CallScreen(c: ActiveCall) {
                         contentAlignment = Alignment.Center
                     ) { Txt("😎", size = 34f) }
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
             } else {
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(18.dp))
                 Box(Modifier.size(204.dp), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier.size(190.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.36f }
@@ -524,7 +539,7 @@ private fun CallScreen(c: ActiveCall) {
                             .size(17.dp).background(Green, CircleShape).border(3.dp, pal.bg, CircleShape)
                     )
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(18.dp))
             }
             Txt(
                 if (ringing) "Incoming " + (if (c.video) "video " else "") + "call"
@@ -558,7 +573,7 @@ private fun CallScreen(c: ActiveCall) {
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(18.dp))
             if (ringing) {
                 Row(
                     Modifier.fillMaxWidth().neu(RR(24), fill = surface).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -598,12 +613,47 @@ private fun CallScreen(c: ActiveCall) {
                     CallCtl("users", "Add", false) { app.toast("Add people", "Group calls are coming soon", "👥") }
                 }
                 Spacer(Modifier.height(22.dp))
-                Box(Modifier.size(66.dp).tap({ app.endCall("declined") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(66.dp).tap({ app.endCall("ended") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
                     ZIcon("phone", Modifier.rotate(135f), size = 28.dp, tint = Color.White)
                 }
-                Txt("End call", Modifier.padding(top = 7.dp), size = 12.5f, weight = FontWeight.Bold, color = textColor.copy(alpha = 0.75f))
+                Txt("End call", Modifier.padding(top = 7.dp), size = 13.5f, weight = FontWeight.ExtraBold, color = textColor)
             }
             Spacer(Modifier.height(14.dp))
+        }
+    }
+}
+
+@Composable
+fun CallEndedOverlay() {
+    val app = LocalApp.current
+    val ended = app.endedCall ?: return
+    val pal = LocalPal.current
+    Box(
+        Modifier.fillMaxSize().background(pal.bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(Modifier.size(112.dp).neu(CircleShape, fill = pal.c2), contentAlignment = Alignment.Center) {
+                ZIcon("phone", Modifier.rotate(135f), size = 48.dp, tint = pal.tx)
+            }
+            Head("Call ended", size = 30f, color = pal.tx)
+            Txt("Your call with ${ended.name} has ended.", size = 15f, color = pal.mu, align = TextAlign.Center)
+            if (ended.ok) {
+                Txt("Duration · ${fmtDur(ended.secs)}", size = 14f, weight = FontWeight.Bold, color = pal.tx)
+            }
+            Box(
+                Modifier.fillMaxWidth().padding(top = 8.dp).neu(RR(22), brush = pal.g)
+                    .clickable {
+                        app.endedCall = null
+                        app.tab = 1
+                    }.padding(vertical = 15.dp),
+                contentAlignment = Alignment.Center
+            ) { Txt("Done", size = 16f, weight = FontWeight.ExtraBold, color = pal.on) }
         }
     }
 }
@@ -614,7 +664,7 @@ private fun CallAction(icon: String, label: String, tint: Color, onClick: () -> 
         Box(Modifier.size(62.dp).neu(CircleShape, Neu.Clay, fill = tint), contentAlignment = Alignment.Center) {
             ZIcon(icon, Modifier.rotate(if (label == "Decline") 135f else 0f), size = 26.dp, tint = Color.White)
         }
-        Txt(label, size = 13.5f, weight = FontWeight.ExtraBold, color = Ink)
+        Txt(label, size = 14f, weight = FontWeight.ExtraBold, color = LocalPal.current.tx)
     }
 }
 
@@ -625,6 +675,6 @@ private fun CallCtl(icon: String, label: String, on: Boolean, onClick: () -> Uni
         Box(Modifier.size(52.dp).neu(CircleShape, fill = if (on) pal.ac else Color.White.copy(alpha = 0.76f)), contentAlignment = Alignment.Center) {
             ZIcon(icon, size = 21.dp, tint = if (on) pal.on else Ink)
         }
-        Txt(label, size = 11.5f, weight = FontWeight.Bold, color = Ink)
+        Txt(label, size = 12.5f, weight = FontWeight.ExtraBold, color = pal.tx)
     }
 }
