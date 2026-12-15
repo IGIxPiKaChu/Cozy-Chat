@@ -470,7 +470,7 @@ private fun CallAction(icon: String, label: String, tint: Color, onClick: () -> 
 private fun CallCtl(icon: String, label: String, on: Boolean, onClick: () -> Unit) {
     val pal = LocalPal.current
     Column(Modifier.width(66.dp).tap(onClick, down = 0.94f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(52.dp).neu(CircleShape, fill = if (on) pal.g else Color.White.copy(alpha = 0.76f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).neu(CircleShape, fill = if (on) pal.ac else Color.White.copy(alpha = 0.76f)), contentAlignment = Alignment.Center) {
             ZIcon(icon, size = 21.dp, tint = if (on) pal.on else Ink)
         }
         Txt(label, size = 11.5f, weight = FontWeight.Bold, color = Ink)
