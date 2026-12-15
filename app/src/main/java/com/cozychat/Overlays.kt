@@ -505,7 +505,7 @@ private fun CallScreen(c: ActiveCall) {
                     contentAlignment = Alignment.Center
                 ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(28.dp))
             if (c.video && c.ok) {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(0.9f).heightIn(max = 280.dp).neu(RR(30), brush = Brush.linearGradient(listOf(P5, P3))),
