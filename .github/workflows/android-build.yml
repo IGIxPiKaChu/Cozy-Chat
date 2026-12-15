@@ -36,7 +36,21 @@ jobs:
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          # Maven Central can temporarily return HTTP 429. Retry so Gradle can
+          # reuse successfully downloaded dependencies from the previous attempt.
+          for attempt in 1 2 3 4 5; do
+            echo "Build attempt $attempt of 5"
+            if ./gradlew --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retrying..."
+              sleep "$delay"
+            fi
+          done
+          echo "All 5 build attempts failed."
+          exit 1
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
