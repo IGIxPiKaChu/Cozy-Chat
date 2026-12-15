@@ -18,6 +18,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.core.view.ViewCompat
 import android.os.Build
 import androidx.compose.ui.text.style.TextAlign
@@ -421,6 +425,7 @@ private fun IslandAction(icon: String, label: String, onClick: () -> Unit, activ
 private fun CallScreen(c: ActiveCall) {
     val app = LocalApp.current
     val pal = LocalPal.current
+    val context = LocalContext.current
     BackHandler(enabled = app.sheetEntry == null) { app.endCall("declined") }
     LaunchedEffect(c) {
         if (c.incoming) {
@@ -462,7 +467,13 @@ private fun CallScreen(c: ActiveCall) {
                 }
                 Box(
                     Modifier.size(38.dp).neu(CircleShape, fill = surface)
-                        .tap({ app.callMinimized = true }, down = 0.94f),
+                        .tap({
+                            app.callMinimized = true
+                            if (!Settings.canDrawOverlays(context)) {
+                                val permissionIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName))
+                                try { context.startActivity(permissionIntent) } catch (_: Exception) {}
+                            }
+                        }, down = 0.94f),
                     contentAlignment = Alignment.Center
                 ) { ZIcon("arrow-down", size = 19.dp, tint = textColor) }
             }
