@@ -371,155 +371,144 @@ fun CallOverlay() {
 private fun CallScreen(c: ActiveCall) {
     val app = LocalApp.current
     val pal = LocalPal.current
-    val context = LocalContext.current
     val ringing = c.incoming && !c.ok
     val t = rememberInfiniteTransition(label = "call")
-    val bob by t.animateFloat(0f, -5f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "bob")
-    val pulse by t.animateFloat(0.96f, 1.04f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "pulse")
-    val surface = Color.White.copy(alpha = if (pal.dark) 0.10f else 0.56f)
+    val pulse by t.animateFloat(0.97f, 1.035f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "pulse")
+    val surface = Color.White.copy(alpha = if (pal.dark) 0.12f else 0.62f)
     val textColor = pal.tx
+    val pastel = Brush.linearGradient(listOf(Color(0xFFFFE0D2), Color(0xFFE6DFFF), Color(0xFFFFDCEB), Color(0xFFDCD6FF)))
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(pal.bg, P4.copy(alpha = 0.42f), pal.bg)))) {
+    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else pastel)) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 10.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    Box(Modifier.size(42.dp).tap({
+                    Box(Modifier.size(40.dp).tap({
                         app.callMinimized = true
                         app.call?.let { app.showCallNotification(it) }
                     }).neu(CircleShape, fill = surface), contentAlignment = Alignment.Center) {
                         ZIcon("chevron-down", size = 20.dp, tint = textColor)
                     }
                 }
-                Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
-                    Row(
-                        Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        ZIcon("lock", size = 13.dp, tint = textColor)
-                        Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = textColor)
-                    }
+                Row(
+                    Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    ZIcon("lock", size = 13.dp, tint = textColor)
+                    Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = textColor)
                 }
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.height(28.dp))
+
             if (c.video && c.ok) {
+                // The app currently has no camera/video stream; this is the designed video-call placeholder.
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(0.9f).heightIn(max = 280.dp).neu(RR(30), brush = Brush.linearGradient(listOf(P5, P3))),
+                    Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 300.dp, max = 470.dp)
+                        .padding(top = 18.dp).neu(RR(30), brush = Brush.linearGradient(listOf(P5, P3))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Txt(c.emoji, Modifier.offset(y = bob.dp), size = 104f)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Avatar(c.emoji, c.grad, size = 150.dp)
+                        Head(c.name, size = 25f, color = Ink)
+                        Txt("Video preview", size = 12.5f, color = Ink.copy(alpha = 0.72f))
+                    }
                     if (!c.camOff) Box(
-                        Modifier.align(Alignment.TopEnd).padding(14.dp).size(86.dp, 112.dp)
-                            .neu(RR(20), brush = Brush.linearGradient(listOf(P3, P2))),
+                        Modifier.align(Alignment.TopEnd).padding(12.dp).size(76.dp)
+                            .neu(RR(18), brush = Brush.linearGradient(listOf(P3, P2))),
                         contentAlignment = Alignment.Center
-                    ) { Txt("😎", size = 34f) }
+                    ) { Txt("You", size = 13f, color = Ink, weight = FontWeight.Bold) }
                 }
-                Spacer(Modifier.height(14.dp))
             } else {
-                Spacer(Modifier.height(18.dp))
-                Box(Modifier.size(204.dp), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(190.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.36f }
-                            .border(1.5.dp, pal.ac.copy(alpha = 0.55f), CircleShape)
-                    )
-                    Box(
-                        Modifier.size(158.dp).neu(CircleShape, fill = pal.c2).padding(7.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(Modifier.fillMaxSize().graphicsLayer { translationY = bob }, contentAlignment = Alignment.Center) {
-                            Avatar(c.emoji, c.grad, size = 144.dp)
-                        }
+                Spacer(Modifier.height(42.dp))
+                Box(Modifier.size(208.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(194.dp).graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = 0.42f }
+                        .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape))
+                    Box(Modifier.size(166.dp).neu(CircleShape, fill = surface).padding(7.dp), contentAlignment = Alignment.Center) {
+                        Avatar(c.emoji, c.grad, size = 150.dp)
                     }
                     if (c.ok) Box(
-                        Modifier.align(Alignment.BottomEnd).padding(end = 25.dp, bottom = 22.dp)
-                            .size(17.dp).background(Green, CircleShape).border(3.dp, pal.bg, CircleShape)
+                        Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 22.dp)
+                            .size(18.dp).background(Green, CircleShape).border(3.dp, Color.White, CircleShape)
                     )
                 }
-                Spacer(Modifier.height(18.dp))
             }
+
+            Spacer(Modifier.height(18.dp))
             Txt(
-                if (ringing) "Incoming " + (if (c.video) "video " else "") + "call"
-                else if (c.ok) "Connected" else if (c.status.isBlank()) "Calling…" else c.status,
-                Modifier.padding(bottom = 5.dp), size = 13.5f, weight = FontWeight.Bold,
-                color = textColor.copy(alpha = 0.72f)
+                when {
+                    ringing -> "Incoming " + if (c.video) "video call" else "call"
+                    c.ok -> "Connected"
+                    else -> c.status.ifBlank { "Calling…" }
+                },
+                size = 14f, weight = FontWeight.SemiBold, color = textColor.copy(alpha = 0.72f)
             )
-            Head(c.name, size = 28f, color = textColor, align = TextAlign.Center)
-            if (c.ok) Txt(c.status, Modifier.padding(top = 4.dp), size = 13f, weight = FontWeight.SemiBold, color = textColor.copy(alpha = 0.72f))
-            if (c.ok && !c.video) {
-                val bars = listOf(42, 52, 56, 25, 17, 34, 24, 38, 25, 48, 58)
-                Row(
-                    Modifier.padding(top = 18.dp).height(58.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    bars.forEachIndexed { j, barHeight ->
-                        val motion by t.animateFloat(
-                            0.68f, 1f,
-                            infiniteRepeatable(
-                                tween(520 + (j % 3) * 110, easing = FastOutSlowInEasing, delayMillis = j * 55),
-                                RepeatMode.Reverse
-                            ),
-                            label = "voiceBar$j"
-                        )
-                        Box(
-                            Modifier.width(5.dp).height(barHeight.dp)
-                                .graphicsLayer { scaleY = motion }
-                                .background(textColor.copy(alpha = 0.86f), RR(4))
-                        )
+            Head(c.name, Modifier.padding(top = 3.dp), size = 30f, color = textColor, align = TextAlign.Center)
+            if (c.ok) {
+                Txt(fmtDur(c.secs), Modifier.padding(top = 3.dp), size = 15f, color = textColor.copy(alpha = 0.78f), weight = FontWeight.Medium)
+                if (!c.video) {
+                    Row(Modifier.padding(top = 18.dp).height(48.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf(16, 30, 42, 25, 13, 35, 46, 24, 38, 17, 30, 42, 20).forEachIndexed { i, h ->
+                            val scale by t.animateFloat(0.55f, 1f, infiniteRepeatable(tween(480 + (i % 4) * 90, delayMillis = i * 35), RepeatMode.Reverse), label = "wave$i")
+                            Box(Modifier.width(4.dp).height(h.dp).graphicsLayer { scaleY = scale }.background(textColor.copy(alpha = 0.82f), RR(4)))
+                        }
                     }
                 }
+            } else if (c.status.contains("busy", true) || c.status.contains("connection", true)) {
+                Txt(c.status, Modifier.padding(top = 5.dp), size = 13f, color = textColor.copy(alpha = 0.72f))
             }
-            Spacer(Modifier.height(18.dp))
+
+            Spacer(Modifier.height(24.dp))
             if (ringing) {
-                Row(
-                    Modifier.fillMaxWidth().neu(RR(24), fill = surface).padding(horizontal = 18.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     CallAction("phone", "Decline", Red) { app.endCall("declined") }
                     CallAction("phone", "Answer", Green) { app.connectCall() }
                 }
-                Spacer(Modifier.height(16.dp))
                 Row(
-                    Modifier.tap({
+                    Modifier.padding(top = 12.dp).tap({
                         app.sheet { dismiss ->
                             SheetTitle("Reply with a message")
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                listOf("Can’t talk now, text me 💬", "I’ll call you back in 5 ⏰", "In a meeting, sorry 🙏").forEach { reply ->
+                                listOf("Can’t talk now, text me 💬", "I’ll call you back soon ⏰", "In a meeting, sorry 🙏").forEach { reply ->
                                     SheetBtn(reply, { dismiss(); app.endCall("declined"); app.toast("Reply sent", "", "💬") })
                                 }
                             }
                         }
-                    }).padding(vertical = 8.dp),
+                    }).padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ZIcon("chat", size = 17.dp, tint = textColor)
                     Txt("Reply with message", size = 13.5f, weight = FontWeight.Bold, color = textColor)
                 }
             } else {
-                Row(
-                    Modifier.fillMaxWidth().neu(RR(26), fill = surface).padding(horizontal = 10.dp, vertical = 15.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CallCtl("mic", "Mute", c.mu) { c.mu = !c.mu; app.toast(if (c.mu) "Muted" else "Unmuted", "", "🎙️") }
-                    CallCtl("volume", "Speaker", c.sp) { c.sp = !c.sp; app.toast(if (c.sp) "Speaker on" else "Speaker off", "", "🔊") }
-                    CallCtl("video", "Camera", c.video && !c.camOff) {
-                        if (!c.video) c.video = true
-                        else { c.camOff = !c.camOff; app.toast(if (c.camOff) "Camera off" else "Camera on", "", "🎥") }
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        CallCtl("mic", "Mute", c.mu) { c.mu = !c.mu; app.toast(if (c.mu) "Muted" else "Unmuted", "", "🎙️") }
+                        CallCtl("circle", "Hold", c.held) { c.held = !c.held; app.toast(if (c.held) "Call on hold" else "Call resumed", "", "⏸️") }
+                        CallCtl("volume", "Speaker", c.sp) { c.sp = !c.sp; app.toast(if (c.sp) "Speaker on" else "Speaker off", "", "🔊") }
                     }
-                    CallCtl("users", "Add", false) { app.toast("Add people", "Group calls are coming soon", "👥") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        CallCtl("users", "Add", false) { app.toast("Add people", "Group calls are coming soon", "👥") }
+                        CallCtl("video", if (c.camOff) "Show video" else "Video", c.video && !c.camOff) {
+                            if (!c.video) c.video = true else c.camOff = !c.camOff
+                        }
+                        CallCtl("minimize", "Minimize", false) {
+                            app.callMinimized = true
+                            app.call?.let { app.showCallNotification(it) }
+                        }
+                    }
                 }
-                Spacer(Modifier.height(22.dp))
-                Box(Modifier.size(66.dp).tap({ app.endCall("ended") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
-                    ZIcon("phone", Modifier.rotate(135f), size = 28.dp, tint = Color.White)
+                Spacer(Modifier.height(24.dp))
+                Box(Modifier.size(72.dp).tap({ app.endCall("ended") }).neu(CircleShape, Neu.Clay, fill = Red), contentAlignment = Alignment.Center) {
+                    ZIcon("phone", Modifier.rotate(135f), size = 30.dp, tint = Color.White)
                 }
-                Txt("End call", Modifier.padding(top = 7.dp), size = 13.5f, weight = FontWeight.ExtraBold, color = textColor)
+                Txt("End Call", Modifier.padding(top = 8.dp), size = 14f, weight = FontWeight.ExtraBold, color = textColor)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
@@ -529,36 +518,60 @@ fun CallEndedOverlay() {
     val app = LocalApp.current
     val ended = app.endedCall ?: return
     val pal = LocalPal.current
-    Box(
-        Modifier.fillMaxSize().background(pal.bg),
-        contentAlignment = Alignment.Center
-    ) {
+    val missed = ended.incoming && !ended.ok
+    val title = when {
+        ended.ok -> "Call ended"
+        missed -> "Not answered"
+        else -> "Call failed"
+    }
+    val subtitle = when {
+        ended.ok -> "Total talk time: ${fmtDur(ended.secs)}"
+        missed -> "No answer"
+        else -> "Unable to connect"
+    }
+    val pastel = Brush.linearGradient(listOf(Color(0xFFFFE0D2), Color(0xFFE6DFFF), Color(0xFFFFDCEB), Color(0xFFDCD6FF)))
+    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else pastel), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+                .verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(Modifier.size(112.dp).neu(CircleShape, fill = pal.c2), contentAlignment = Alignment.Center) {
-                ZIcon("phone", Modifier.rotate(135f), size = 48.dp, tint = pal.tx)
+            Row(
+                Modifier.neu(RoundedFull, fill = Color.White.copy(alpha = 0.64f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                ZIcon("lock", size = 13.dp, tint = pal.tx)
+                Txt("End-to-end encrypted", size = 12f, weight = FontWeight.Bold, color = pal.tx)
             }
-            Head("Call ended", size = 30f, color = pal.tx)
-            Txt("Your call with ${ended.name} has ended.", size = 15f, color = pal.mu, align = TextAlign.Center)
-            if (ended.ok) {
-                Txt("Duration · ${fmtDur(ended.secs)}", size = 14f, weight = FontWeight.Bold, color = pal.tx)
+            Spacer(Modifier.height(34.dp))
+            Box(Modifier.size(154.dp).neu(CircleShape, fill = Color.White.copy(alpha = 0.62f)).padding(7.dp), contentAlignment = Alignment.Center) {
+                Avatar(ended.emoji, ended.grad, size = 140.dp)
             }
-            Box(
-                Modifier.fillMaxWidth().padding(top = 8.dp).neu(RR(22), brush = pal.g)
-                    .clickable {
-                        app.endedCall = null
-                        app.tab = 1
-                    }.padding(vertical = 15.dp),
-                contentAlignment = Alignment.Center
-            ) { Txt("Done", size = 16f, weight = FontWeight.ExtraBold, color = pal.on) }
+            Txt(title, Modifier.padding(top = 14.dp), size = 17f, color = pal.tx.copy(alpha = 0.78f))
+            Head(ended.name, size = 31f, color = pal.tx, align = TextAlign.Center)
+            Txt(subtitle, size = 15f, color = pal.tx.copy(alpha = 0.78f), align = TextAlign.Center)
+            Spacer(Modifier.height(56.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                CallCtl("phone", if (missed) "Call again" else "Call back", false) {
+                    val id = ended.contactId
+                    val video = ended.video
+                    app.endedCall = null
+                    app.startCall(id, video)
+                }
+                CallCtl("chat", "Message", false) {
+                    val chat = app.chats.firstOrNull { it.name == ended.name }
+                    app.endedCall = null
+                    if (chat != null) app.openChat(chat.id) else app.toast("No chat with ${ended.name} yet", "", "💬")
+                }
+                CallCtl("x", "Done", false) {
+                    app.endedCall = null
+                    app.tab = 1
+                }
+            }
         }
     }
 }
-
 @Composable
 private fun CallAction(icon: String, label: String, tint: Color, onClick: () -> Unit) {
     Column(Modifier.width(112.dp).tap(onClick, down = 0.94f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
