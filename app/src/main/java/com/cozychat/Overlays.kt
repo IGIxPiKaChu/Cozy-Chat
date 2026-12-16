@@ -378,7 +378,7 @@ private fun CallScreen(c: ActiveCall) {
     val textColor = pal.tx
     val pastel = Brush.linearGradient(listOf(Color(0xFFFFE0D2), Color(0xFFE6DFFF), Color(0xFFFFDCEB), Color(0xFFDCD6FF)))
 
-    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else pastel)) {
+    Box(Modifier.fillMaxSize().then(if (pal.dark) Modifier.background(pal.bg) else Modifier.background(pastel))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
@@ -530,7 +530,7 @@ fun CallEndedOverlay() {
         else -> "Unable to connect"
     }
     val pastel = Brush.linearGradient(listOf(Color(0xFFFFE0D2), Color(0xFFE6DFFF), Color(0xFFFFDCEB), Color(0xFFDCD6FF)))
-    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else pastel), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().then(if (pal.dark) Modifier.background(pal.bg) else Modifier.background(pastel)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 28.dp),
