@@ -330,8 +330,28 @@ fun CallOverlay() {
         }
     }
 
-    // The minimized state is represented by FloatingCallPillService.
-    if (app.callMinimized) return
+    // The minimized pill is part of CozyChat's UI, so it is visible only while the app is open.
+    if (app.callMinimized) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Row(
+                Modifier.padding(top = 10.dp).statusBarsPadding()
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.76f))
+                    .border(1.dp, pal.tx.copy(alpha = 0.10f), RoundedCornerShape(50))
+                    .clickable { app.callMinimized = false }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Avatar(call.emoji, call.grad, size = 34.dp)
+                Txt(
+                    if (call.ok) fmtDur(call.secs) else call.status.ifBlank { "Calling…" },
+                    size = 13f, weight = FontWeight.Bold, color = pal.tx
+                )
+            }
+        }
+        return
+    }
 
     Box(
         Modifier.fillMaxSize().background(pal.bg).pointerInput(Unit) {
@@ -371,12 +391,6 @@ private fun CallScreen(c: ActiveCall) {
                     Box(Modifier.size(42.dp).tap({
                         app.callMinimized = true
                         app.call?.let { app.showCallNotification(it) }
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
-                            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
-                            app.toast("Allow floating pill", "Enable display over other apps, then return to CozyChat", "📱")
-                        } else {
-                            context.startService(Intent(context, FloatingCallPillService::class.java))
-                        }
                     }).neu(CircleShape, fill = surface), contentAlignment = Alignment.Center) {
                         ZIcon("chevron-down", size = 20.dp, tint = textColor)
                     }
