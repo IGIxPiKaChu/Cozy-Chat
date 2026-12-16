@@ -176,11 +176,11 @@ private fun MainUI(app: AppState) {
             app.call != null && !app.callMinimized -> {
                 app.callMinimized = true
                 app.call?.let { app.showCallNotification(it) }
-                val context = view.context
+                val context = app.ctx
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(context)) {
                     context.startService(Intent(context, FloatingCallPillService::class.java))
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)))
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     app.toast("Allow floating pill", "Enable display over other apps, then return to CozyChat", "📱")
                 }
             }
