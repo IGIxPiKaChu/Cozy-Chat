@@ -330,7 +330,7 @@ fun CallOverlay() {
         }
     }
 
-    // The system call notification is the only minimized-call surface.
+    // The minimized state is represented by FloatingCallPillService.
     if (app.callMinimized) return
 
     Box(
@@ -367,7 +367,21 @@ private fun CallScreen(c: ActiveCall) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.size(42.dp).tap({
+                        app.callMinimized = true
+                        app.call?.let { app.showCallNotification(it) }
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(context)) {
+                            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                            app.toast("Allow floating pill", "Enable display over other apps, then return to CozyChat", "📱")
+                        } else {
+                            context.startService(Intent(context, FloatingCallPillService::class.java))
+                        }
+                    }).neu(CircleShape, fill = surface), contentAlignment = Alignment.Center) {
+                        ZIcon("chevron-down", size = 20.dp, tint = textColor)
+                    }
+                }
+                Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
                     Row(
                         Modifier.neu(RoundedFull, fill = surface).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
