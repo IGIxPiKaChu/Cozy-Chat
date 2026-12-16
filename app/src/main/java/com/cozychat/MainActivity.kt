@@ -42,7 +42,16 @@ internal var appHolder: AppState? = null
 class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
-        // Keep the system call notification alive while the user returns to CozyChat.
+        appHolder?.isAppVisible = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appHolder?.isAppVisible = true
+        val app = appHolder
+        if (app?.call != null && app.callMinimized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
+            startService(Intent(this, FloatingCallPillService::class.java))
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -51,6 +60,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        appHolder?.isAppVisible = false
         val active = appHolder?.call
         if (active != null) appHolder?.showCallNotification(active)
         super.onStop()
@@ -64,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+        if (intent.getStringExtra("cozy_call_action") == "open") stopService(Intent(this, FloatingCallPillService::class.java))
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -165,6 +176,13 @@ private fun MainUI(app: AppState) {
             app.call != null && !app.callMinimized -> {
                 app.callMinimized = true
                 app.call?.let { app.showCallNotification(it) }
+                val context = view.context
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(context)) {
+                    context.startService(Intent(context, FloatingCallPillService::class.java))
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + context.packageName)))
+                    app.toast("Allow floating pill", "Enable display over other apps, then return to CozyChat", "📱")
+                }
             }
             app.endedCall != null -> app.endedCall = null
             app.settingsOpen -> app.settingsBack()
