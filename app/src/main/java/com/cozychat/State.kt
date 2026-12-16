@@ -343,6 +343,7 @@ class AppState(val ctx: Context) {
     var call by mutableStateOf<ActiveCall?>(null)
     var callMinimized by mutableStateOf(false)
     var endedCall by mutableStateOf<ActiveCall?>(null)
+    var isAppVisible by mutableStateOf(false)
 
     private val callNotificationId = 4201
     private val callChannelId = "cozy_calls"
@@ -368,7 +369,8 @@ class AppState(val ctx: Context) {
             val open = actionIntent("open", 4202)
             val answer = actionIntent("answer", 4203)
             val decline = actionIntent("decline", 4204)
-            val hangUp = actionIntent("end", 4205)
+            val hangUpIntent = Intent(ctx, CallHangupReceiver::class.java)
+            val hangUp = PendingIntent.getBroadcast(ctx, 4205, hangUpIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val speaker = actionIntent("speaker", 4207)
             val mute = actionIntent("mute", 4208)
             val person = androidx.core.app.Person.Builder().setName(c.name).setImportant(true).build()
@@ -450,11 +452,11 @@ class AppState(val ctx: Context) {
         c.ok = true; c.secs = 0; c.status = "0:00"; hap(60)
     }
 
-    fun endCall(why: String) {
+    fun endCall(why: String, showEndedPage: Boolean = true) {
         val c = call ?: return
         call = null
         callMinimized = false
-        if (why == "ended" || why == "remote") endedCall = c
+        if (why == "ended" || why == "remote") endedCall = if (showEndedPage) c else null
         clearCallNotification()
         val dir = if (c.incoming) (if (c.ok) "in" else "miss") else "out"
         val un = c.incoming && !c.ok && why == "missed"
