@@ -388,7 +388,7 @@ private fun CallScreen(c: ActiveCall) {
     }
     val terminal = status == "User busy" || status == "Call failed"
 
-    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else bg)) {
+    Box(Modifier.fillMaxSize().then(if (pal.dark) Modifier.background(pal.bg) else Modifier.background(bg))) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 10.dp),
@@ -545,7 +545,7 @@ fun CallEndedOverlay() {
     val bg = Brush.linearGradient(listOf(Color(0xFFE6E0FF), Color(0xFFFFE0D5), Color(0xFFFFE7E2), Color(0xFFDAD4FF)))
     val title = if (ended.ok) "Call ended" else if (missed) "Not answered" else "Call failed"
     val subtitle = if (ended.ok) "Total talk time: ${fmtDur(ended.secs)}" else if (missed) "No answer" else "Unable to connect"
-    Box(Modifier.fillMaxSize().background(if (pal.dark) pal.bg else bg), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().then(if (pal.dark) Modifier.background(pal.bg) else Modifier.background(bg)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp),
