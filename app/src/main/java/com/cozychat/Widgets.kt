@@ -422,7 +422,9 @@ fun CField(
     shake: Int = 0,
     caps: KeyboardCapitalization = KeyboardCapitalization.None,
     trailing: (@Composable () -> Unit)? = null,
-    labelExtra: String = ""
+    labelExtra: String = "",
+    authStyle: Boolean = false,
+    leadingIcon: String? = null
 ) {
     val pal = LocalPal.current
     var focused by remember { mutableStateOf(false) }
@@ -435,18 +437,21 @@ fun CField(
     }
     Column(modifier.padding(top = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt(label, Modifier.weight(1f), size = 12.8f, color = pal.mu, family = Fredoka)
+            Txt(label, Modifier.weight(1f), size = if (authStyle) 14.5f else 12.8f, color = if (authStyle) pal.tx else pal.mu, family = Fredoka, weight = if (authStyle) FontWeight.Bold else FontWeight.SemiBold)
             if (labelExtra.isNotEmpty()) Txt(labelExtra, Modifier.padding(end = 8.dp), size = 12f, color = pal.mu)
         }
         Row(
             Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(off.value.dp.roundToPx(), 0) }
-                .neu(RR(20), Neu.Inset)
-                .then(if (focused) Modifier.border(3.dp, pal.ac.copy(alpha = 0.65f), RR(20)) else Modifier)
-                .padding(start = 18.dp, end = 12.dp, top = 15.dp, bottom = 15.dp),
+                .neu(if (authStyle) RR(14) else RR(20), Neu.Inset, fill = if (authStyle && !pal.dark) Color(0xFFF9F7FC) else null)
+                .then(if (authStyle) Modifier.border(1.dp, pal.sd.copy(alpha = 0.48f), RR(14)) else if (focused) Modifier.border(3.dp, pal.ac.copy(alpha = 0.65f), RR(20)) else Modifier)
+                .padding(start = if (authStyle) 14.dp else 18.dp, end = 12.dp, top = if (authStyle) 12.dp else 15.dp, bottom = if (authStyle) 12.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (leadingIcon != null) {
+                ZIcon(leadingIcon, Modifier.padding(end = 10.dp), size = 20.dp, tint = pal.mu)
+            }
             if (prefix != null) Txt(prefix, Modifier.padding(end = 4.dp), color = pal.mu, weight = FontWeight.ExtraBold)
             CInput(
                 value, onChange, Modifier.weight(1f).onFocusChanged { focused = it.isFocused },
