@@ -57,7 +57,7 @@ private fun Steps(n: Int, i: Int, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
         for (j in 0 until n) {
             Box(Modifier.weight(1f).height(8.dp).clip(RoundedFull)
-                .background(if (j <= i) active else if (pal.dark) pal.c2 else Color(0xFFD9CADD)))
+                .then(if (j <= i) Modifier.background(active) else Modifier.background(if (pal.dark) pal.c2 else Color(0xFFD9CADD))))
         }
     }
 }
