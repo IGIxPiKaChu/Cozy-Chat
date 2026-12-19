@@ -21,3 +21,8 @@ Like the HTML prototype, data is local/simulated (no backend). Settings, profile
 ## In-app updates
 
 The Help & about page checks the public `IGIxPiKaChu/Cozy-Chat` GitHub Releases feed. To publish an update, increase both `versionCode` and `versionName` in `app/build.gradle.kts`, build a release APK signed with the same app-signing key as the installed app, and attach it to a GitHub Release whose tag matches the version (for example, `v1.1.0`). The updater verifies the package, version, and signing certificate before offering Android's package installer.
+
+## Build debug APK
+
+Use JDK 17 and Android SDK platform 35, then run `./gradlew --no-daemon assembleDebug`. The APK is written to `app/build/outputs/apk/debug/`.
+

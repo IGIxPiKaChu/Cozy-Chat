@@ -3,6 +3,15 @@
 package com.cozychat
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -28,13 +37,51 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
-private var appHolder: AppState? = null
+internal var appHolder: AppState? = null
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        appHolder?.isAppVisible = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appHolder?.isAppVisible = true
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        appHolder?.call?.let { appHolder?.showCallNotification(it) }
+    }
+
+    override fun onStop() {
+        appHolder?.isAppVisible = false
+        val active = appHolder?.call
+        if (active != null) appHolder?.showCallNotification(active)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        appHolder?.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // The ongoing-call notification is posted only after the app actually backgrounds.
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = appHolder ?: AppState(applicationContext).also { appHolder = it }
+        app.handleCallNotificationAction(intent.getStringExtra("cozy_call_action"))
         setContent { CozyRoot(app) }
     }
 }
@@ -66,6 +113,14 @@ fun CozyRoot(app: AppState) {
             Updater.get(app).autoCheck()
         }
     }
+    LaunchedEffect(app.call?.contactId) {
+        val active = app.call
+        val activity = view.context as? Activity
+        if (active != null && Build.VERSION.SDK_INT >= 33 && activity != null &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9101)
+        }
+    }
 
     CompositionLocalProvider(
         LocalApp provides app,
@@ -81,6 +136,7 @@ fun CozyRoot(app: AppState) {
                 MainUI(app)
             }
             CallOverlay()
+            CallEndedOverlay()
             SheetHost()
             PopupHost()
             ConfettiHost()
@@ -108,11 +164,15 @@ private fun MainUI(app: AppState) {
     val S = app.S
 
     // one place decides what the system Back button does (sheets always win)
-    val hasBackWork = app.sheetEntry != null || app.call != null || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
+    val hasBackWork = app.sheetEntry != null || app.endedCall != null || (app.call != null && !app.callMinimized) || app.settingsOpen || app.contactProfile || app.chatId != null || app.tab != 0
     BackHandler(enabled = hasBackWork) {
         when {
             app.sheetEntry != null -> app.closeSheet()
-            app.call != null -> app.endCall("declined")
+            app.call != null && !app.callMinimized -> {
+                app.callMinimized = true
+                app.call?.let { app.showCallNotification(it) }
+            }
+            app.endedCall != null -> app.endedCall = null
             app.settingsOpen -> app.settingsBack()
             app.contactProfile -> app.contactProfile = false
             app.chatId != null -> app.closeChat()
