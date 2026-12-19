@@ -538,7 +538,7 @@ private fun EmailVerifyStep(email: String, verified: Boolean, onVerified: (Boole
     val spinRf by t.animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing)), label = "rf")
     val nudgeY by animateFloatAsState(if (nudge % 2 == 1) -6f else 0f, spring(0.3f), label = "nudge")
     AuthPage {
-        AuthTop(onBack, 4, 3)
+        AuthTop(onBack, 4, 0)
         Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, bottom = 12.dp).offset(y = bob.dp)
             .size(86.dp).neu(RR(27), brush = Brush.linearGradient(listOf(P1, P5, P4))),
             contentAlignment = Alignment.Center) { Txt("✉️", size = 43f) }
@@ -656,7 +656,7 @@ private fun UsernameStep(uname: String, onUname: (String) -> Unit, onContinue: (
         } else { status = "ok"; msg = "@$input is available"; onUname(input) }
     }
     AuthPage {
-        AuthTop(null, 4, 1)
+        AuthTop(null, 4, 0)
         Hero("🪪")
         TitleBlock("Pick a username", "This is how friends will find you.", center = true)
         Column(Modifier.fillMaxWidth().padding(top = 8.dp)
